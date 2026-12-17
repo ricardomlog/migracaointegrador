@@ -1,12 +1,13 @@
-/* Protótipo navegável do LogHub com a proposta de migração do Integrador.
-   SPA sem dependências: rotas por hash (#/modulo/pagina/id). */
+/* Protótipo navegável: o Integrador dentro do LogHub.
+   Telas do Integrador entram como estão; o que o LogHub já faz usa a tela dele;
+   telas novas só para alimentar o que o LogHub não recebe sozinho.
+   SPA sem dependências: rotas por hash (#/modulo/pagina). */
 (function () {
   const D = window.D;
   const $ = (s, r = document) => r.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const brl = n => 'R$ ' + n.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
-  const mi = n => 'R$ ' + (n / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' mi';
-  const conta = id => D.contas.find(c => c.id === id);
+  const nf = (n, d = 0) => n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const sum = a => a.reduce((x, y) => x + y, 0);
 
   // ---------- ícones ----------
   const P = {
@@ -46,515 +47,365 @@
   const ic = n => `<svg viewBox="0 0 24 24" class="ico">${P[n] || ''}</svg>`;
 
   // ---------- módulos e menu ----------
+  // tag: 'int' = tela do Integrador trazida como está; 'ent' = tela nova de entrada; sem tag = LogHub de hoje
   const MODS = {
-    financeiro: { nome: 'Financeiro', icon: 'chart', desc: 'Faturamento, margens, forecast e assistente financeiro.', nav: [
-      ['relatorio-de-faturamento', 'Relatório de faturamento', 'chart'], ['forecast', 'Forecast', 'trend', 'volta'], ['assistente', 'Assistente financeiro', 'chat']] },
-    producao: { nome: 'Produção', icon: 'printer', desc: 'Programação e capacidade das impressoras.', nav: [
-      ['programacao-de-impressao', 'Programação de impressão', 'printer']] },
+    'key-accounts': { nome: 'Key Accounts', icon: 'target', tag: 'int', desc: 'Arco, Somos e Moderna: visão da conta, carteira, validações, pedidos, previsão, financeiro, expedição.', nav: [
+      'g:Contas', ['conta/arco', 'Arco', 'brief', 'int'], ['conta/somos', 'Somos', 'brief', 'int'], ['conta/moderna', 'Moderna', 'brief', 'int'],
+      'g:Operação', ['carteira', 'Carteira', 'chart', 'int'], ['validacoes', 'Validações', 'badge', 'int'], ['pedidos', 'Pedidos', 'cart', 'int'], ['previsao', 'Previsão', 'calendar', 'int'],
+      ['financeiro', 'Financeiro', 'file', 'int'], ['expedicao', 'Expedição', 'truck', 'int'], ['triangulacao', 'Triangulação', 'layers', 'int'], ['emails', 'E-mails', 'inbox', 'int'],
+      'g:Alimentar', ['entradas', 'Entradas', 'upload', 'ent'], ['cadastro', 'Cadastro da conta', 'building', 'ent']] },
     comercial: { nome: 'Comercial', icon: 'brief', desc: 'Clientes, orçamentos e pedidos até a confirmação.', nav: [
-      ['mesa', 'Mesa do dia', 'home', 'novo'], ['entrada', 'Caixa de entrada', 'inbox', 'novo'], 'sep',
-      ['orcamentos', 'Orçamentos', 'file'], ['executivos', 'Executivos', 'clip'], ['confirmados', 'Confirmados', 'check'],
-      ['pedidos', 'Pedidos do cliente', 'cart', 'novo'], ['kanban', 'Kanban', 'kanban'], 'sep', ['clientes', 'Clientes', 'users']] },
-    'key-accounts': { nome: 'Key Accounts', icon: 'target', novo: true, desc: 'Arco, Somos e Moderna: visão da conta, validação, PCP do cliente, kits e papel.', nav: [
-      ['visao', 'Visão da conta', 'target', 'novo'], ['validacao', 'Validação de preço', 'badge', 'novo'], ['pcp-cliente', 'PCP da Arco', 'calendar', 'novo'],
-      ['saida', 'Mapa de saída', 'truck', 'novo'], ['kits', 'Kits', 'box', 'novo'], ['papel', 'Papel do cliente', 'layers', 'novo'], ['doacoes', 'Doações', 'gift', 'novo'],
-      'sep', ['contas', 'Contas Key Account', 'building', 'novo']] },
+      ['orcamentos', 'Orçamentos', 'file'], ['executivos', 'Executivos', 'clip'], ['confirmados', 'Confirmados', 'check'], ['kanban', 'Kanban', 'kanban'],
+      ['indicadores', 'Indicadores', 'chart', 'int'], 'sep', ['clientes', 'Clientes', 'users']] },
+    financeiro: { nome: 'Financeiro', icon: 'chart', desc: 'Faturamento, margens, forecast, contratos e números para sócios.', nav: [
+      ['relatorio-de-faturamento', 'Relatório de faturamento', 'chart'], ['forecast', 'Forecast', 'trend', 'int'], ['contratos', 'Contratos', 'file', 'int'], ['socios', 'Números para sócios', 'users', 'int'], ['assistente', 'Assistente financeiro', 'chat']] },
+    producao: { nome: 'Produção', icon: 'printer', desc: 'Programação e capacidade das impressoras.', nav: [['programacao-de-impressao', 'Programação de impressão', 'printer']] },
     admin: { nome: 'Administração', icon: 'shield', desc: 'Usuários, permissões, integrações, laminações, logística, papéis e calculadora digital.', nav: [
       ['usuarios', 'Usuários', 'users'], ['permissoes', 'Permissões', 'key'], ['integracoes', 'Integrações', 'plug'], ['laminacoes', 'Laminações', 'layers'],
       ['logistica', 'Logística', 'truck'], ['papeis', 'Papéis', 'file'], ['de-para', 'De/para da Nora', 'swap'], ['programacao-de-impressao', 'Importar programação de impressão', 'upload'],
-      ['referencia-de-precos', 'Referência de preços', 'chart'], ['calculadora-digital', 'Calculadora digital', 'calc']] },
+      ['referencia-de-precos', 'Referência de preços', 'chart'], ['calculadora-digital', 'Calculadora digital', 'calc'], ['uso', 'Uso do sistema', 'trend', 'int']] },
     debug: { nome: 'Debug', icon: 'bug', desc: 'Ferramentas de diagnóstico para superadmin.', nav: [['cotacoes-nora', 'Cotações Nora', 'bug']] },
   };
+  const TAGTXT = { int: 'Integrador', ent: 'entrada' };
 
-  // ---------- estado ----------
-  const S = { inboxSel: 1, inboxFiltro: 'todos', resolvidos: {}, modMenu: false };
+  const S = { modMenu: false, emails: {} };
   try { if (localStorage.getItem('hideNew') === '1') document.body.classList.add('hide-new'); } catch (e) {}
 
   // ---------- peças ----------
-  const tagNew = (t = 'novo') => `<span class="tag-new">${t}</span>`;
+  const tag = t => t ? `<span class="tag-new tag-${t}">${TAGTXT[t]}</span>` : '';
+  const origin = (txt, t = 'int') => `<div class="origin tag-${t}">${t === 'int' ? 'Do Integrador' : t === 'ent' ? 'Entrada nova no LogHub' : 'LogHub'} · ${txt}</div>`;
   const note = html => `<div class="new-note">${ic('alert')}<div>${html}</div></div>`;
-  const chip = id => { const c = conta(id); return c ? `<span class="chip ${c.chip}">${c.nome}</span>` : ''; };
-  const caminhoChip = k => `<span class="chip">${esc(D.caminhos[k].nome)}</span>`;
-  const badge = s => {
-    const m = { 'Aberto': '', 'Validado': 'good', 'Ganho': 'good', 'Faturado': 'good', 'Entregue': 'good', 'No prazo': 'good', 'Confirmado': 'good', 'Aplicado': 'good',
-      'Em validação': 'warn', 'Em correção': 'warn', 'Parcial': 'warn', 'Aguardando PCP': 'warn', 'Aguardando preço': 'gray', 'Prévia': 'gray', 'Não enviado': 'bad',
-      'Conferir': 'bad', 'Perdido': 'bad', 'Proposta enviada': '', 'Enviado': '', 'Entregue com atraso': 'warn', 'Confirmado parcial': 'warn' };
-    let cls = m[s] ?? (/Atrasou/.test(s) ? 'bad' : '');
-    return `<span class="badge ${cls}">${esc(s)}</span>`;
+  const badge = (s, cls) => {
+    const m = { 'Conosco': '', 'Com o cliente': 'warn', 'Ganho': 'good', 'Perdido': 'bad', 'OC emitida': '', 'Faturado': 'good', 'Faturada': 'good', 'A faturar': '', 'Em parte': 'warn',
+      'Aguardando coleta': 'gray', 'Em trânsito': '', 'Entregue': 'good', 'Aplicada': 'good', 'Esperando confirmação': 'warn', 'Aberto': '', 'Lida': 'gray', 'Conferida': 'good' };
+    return `<span class="badge ${cls ?? m[s] ?? ''}">${esc(s)}</span>`;
   };
-  const head = (title, sub, actions = '', crumbs = '') => `${crumbs}<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
+  const chip = id => `<span class="chip ${id}">${D.contas[id].nome}</span>`;
+  const head = (title, sub, actions = '', pre = '') => `${pre}<div class="page-head"><div><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div>`;
   const crumbs = arr => `<div class="crumbs">${arr.map(([t, h]) => h ? `<a href="${h}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join('')}</div>`;
-  const table = (cols, rows, opts = {}) => `<div class="tbl-wrap"><table><thead><tr>${cols.map(c => `<th class="${c.num ? 'num' : ''}">${c.t ?? c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
-  const stat = (k, v, d = '', href = '') => href ? `<a class="stat link" href="${href}"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></a>` : `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`;
-  const tabsLinks = (items, cur) => `<div class="tabs">${items.map(([k, t, h]) => `<a class="${k === cur ? 'on' : ''}" href="${h}">${t}</a>`).join('')}</div>`;
+  const table = (cols, rows, cls = '') => `<div class="tbl-wrap ${cls}"><table><thead><tr>${cols.map(c => `<th class="${c.num ? 'num' : ''}">${c.t ?? c}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  const kpi = (k, v, d = '', color = '') => `<div class="stat"><div class="k2">${k}</div><div class="v ${color}">${v}</div><div class="d">${d}</div></div>`;
+  const kpis = (arr, n) => `<div class="grid" style="grid-template-columns:repeat(${n || arr.length},minmax(0,1fr));margin-bottom:16px">${arr.join('')}</div>`;
+  const filt = arr => `<div class="toolbar">${arr.map(x => x.startsWith('?') ? `<div class="input grow search">${ic('search')}<span>${x.slice(1)}</span></div>` : `<button class="btn">${x} ▾</button>`).join('')}</div>`;
+  const segm = (items, on) => `<div class="seg">${items.map(i => `<button class="${i === on ? 'on' : ''}">${i}</button>`).join('')}</div>`;
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2600); }
   function modal(html) { $('#modal-root').innerHTML = `<div class="modal-bg" data-close="bg"><div class="modal">${html}</div></div>`; }
   function closeModal() { $('#modal-root').innerHTML = ''; }
 
+  // ---------- gráficos (SVG) ----------
+  function donut(items, center, sub) {
+    const cols = ['#1d6fb8', '#44505f', '#5aa6e6'];
+    const tot = sum(items.map(i => i[1])); let a = -Math.PI / 2; const r = 62, R = 90, cx = 95, cy = 95;
+    const arcs = items.map((it, i) => { const a2 = a + it[1] / tot * Math.PI * 2; const big = a2 - a > Math.PI ? 1 : 0;
+      const p = `M${cx + R * Math.cos(a)} ${cy + R * Math.sin(a)}A${R} ${R} 0 ${big} 1 ${cx + R * Math.cos(a2)} ${cy + R * Math.sin(a2)}L${cx + r * Math.cos(a2)} ${cy + r * Math.sin(a2)}A${r} ${r} 0 ${big} 0 ${cx + r * Math.cos(a)} ${cy + r * Math.sin(a)}Z`; a = a2; return `<path d="${p}" fill="${cols[i]}"/>`; }).join('');
+    const leg = items.map((it, i) => `<tr><td><i class="dot" style="background:${cols[i]}"></i>${it[0]}</td><td class="num">R$ ${nf(it[1], 2)}</td><td class="num muted">${nf(it[2], 1)}%</td></tr>`).join('');
+    return `<div class="donut"><svg viewBox="0 0 190 190" width="180" height="180">${arcs}<text x="95" y="96" text-anchor="middle" font-size="18" font-weight="700" fill="#111">${center}</text><text x="95" y="114" text-anchor="middle" font-size="9.5" fill="#777" letter-spacing=".05em">${sub}</text></svg><table class="leg">${leg}</table></div>`;
+  }
+  function barLine(c, curIdx = 11) {
+    const W = 1000, H = 260, L = 46, B = 30, T = 16, n = 12, bw = (W - L) / n;
+    const meta = c.bp.map(v => v * (1 + c.metaPct / 100));
+    const max = Math.ceil(Math.max(...c.real, ...meta, ...c.fc) / 5000) * 5000 || 5000;
+    const y = v => T + (H - T - B) * (1 - v / max);
+    const ticks = Array.from({ length: max / 5000 + 1 }, (_, i) => i * 5000);
+    const grid = ticks.map(v => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#888">${nf(v)}</text>`).join('');
+    const bars = c.real.map((v, i) => { const x = L + i * bw + bw * 0.15, w = bw * 0.7; const fcExtra = i === curIdx ? Math.max(0, c.fc[i] - v) : 0;
+      return `${i === curIdx ? `<rect x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}" fill="#e8f1fa"/>` : ''}<rect x="${x}" y="${y(v)}" width="${w}" height="${y(0) - y(v)}" fill="#13304f" rx="2"/>${fcExtra ? `<rect x="${x}" y="${y(v + fcExtra)}" width="${w}" height="${y(v) - y(v + fcExtra)}" fill="#7fb3e0"/>` : ''}<text x="${x + w / 2}" y="${y(v + fcExtra) - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#13304f">${nf(v + fcExtra)}</text><text x="${x + w / 2}" y="${H - 10}" text-anchor="middle" font-size="11.5" fill="#666" font-weight="${i === curIdx ? 700 : 400}">${D.meses[i]}</text>`; }).join('');
+    const line = (arr, dash) => `<polyline fill="none" stroke="#2f7fc8" stroke-width="2" ${dash ? 'stroke-dasharray="5 4" stroke="#8aa"' : ''} points="${arr.map((v, i) => `${L + i * bw + bw / 2},${y(v)}`).join(' ')}"/>`;
+    return `<div class="legend"><span><i style="background:#13304f"></i>Realizado</span><span><i style="background:#7fb3e0"></i>Forecast a faturar</span><span><i style="background:#2f7fc8;height:3px"></i>BP</span><span><i style="background:#8aa;height:3px"></i>Meta</span><span class="muted">R$ mil</span></div>
+      <svg viewBox="0 0 ${W} ${H}" class="chart">${grid}${bars}${line(c.bp)}${line(meta, 1)}</svg>`;
+  }
+  function bars(vals) {
+    const W = 1000, H = 190, B = 24, T = 18, n = vals.length, bw = W / n, max = Math.max(...vals) || 1;
+    return `<svg viewBox="0 0 ${W} ${H}" class="chart">${vals.map((v, i) => { const h = (H - T - B) * v / max, x = i * bw + bw * 0.18, w = bw * 0.64;
+      return `<rect x="${x}" y="${H - B - h}" width="${w}" height="${h}" fill="#13304f" rx="2"/><text x="${x + w / 2}" y="${H - B - h - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="#13304f">${nf(v)}</text><text x="${x + w / 2}" y="${H - 7}" text-anchor="middle" font-size="11.5" fill="#666">${D.meses[i]}</text>`; }).join('')}<line x1="0" x2="${W}" y1="${H - B}" y2="${H - B}" stroke="#ddd"/></svg>`;
+  }
+
   // ---------- layout ----------
   function layout(modKey, pageKey, body) {
     const m = MODS[modKey];
-    const nav = m.nav.map(n => n === 'sep' ? '<div class="sep"></div>' :
-      `<a href="#/${modKey}/${n[0]}" class="${n[0] === pageKey ? 'active' : ''}">${ic(n[2])}<span>${n[1]}</span>${n[3] ? tagNew(n[3]) : ''}</a>`).join('');
-    const menu = S.modMenu ? `<div class="mod-menu">${Object.entries(MODS).map(([k, v]) => `<a href="#/${k}/${v.nav[0][0]}">${ic(v.icon)}<span>${v.nome}</span>${v.novo ? tagNew() : ''}</a>`).join('')}<div class="sep" style="height:1px;background:var(--border);margin:6px 4px"></div><a href="#/">${ic('home')}<span>Todos os módulos</span></a></div>` : '';
+    const nav = m.nav.map(n => n === 'sep' ? '<div class="sep"></div>' : typeof n === 'string' ? `<div class="group">${n.slice(2)}</div>` :
+      `<a href="#/${modKey}/${n[0]}" class="${n[0] === pageKey ? 'active' : ''}">${ic(n[2])}<span>${n[1]}</span>${tag(n[3])}</a>`).join('');
+    const menu = S.modMenu ? `<div class="mod-menu">${Object.entries(MODS).map(([k, v]) => `<a href="#/${k}/${firstPage(k)}">${ic(v.icon)}<span>${v.nome}</span>${tag(v.tag)}</a>`).join('')}<div style="height:1px;background:var(--border);margin:6px 4px"></div><a href="#/">${ic('home')}<span>Todos os módulos</span></a></div>` : '';
     return `<div class="shell"><aside class="sidebar">
       <div class="mod-switch" data-act="modmenu"><div class="logo">LH</div><div><div class="t1">${m.nome}</div><div class="t2">LogHub · Log&amp;Print</div></div><svg viewBox="0 0 24 24" class="ico chev">${P.chev}</svg>${menu}</div>
-      <nav class="nav">${nav}</nav>
-      <div class="user">${ic('user')}<span>${D.usuario}</span></div>
+      <nav class="nav">${nav}</nav><div class="user">${ic('user')}<span>${D.usuario}</span></div>
     </aside><main class="main">${body}</main></div>`;
   }
+  const firstPage = k => MODS[k].nav.find(n => Array.isArray(n))[0];
 
-  // ---------- home ----------
+  // ================= HOME: módulos + mapa da migração =================
+  const MAPA = [
+    ['Painel', 'Comercial › Kanban', 'O topo do Kanban traz os números do Painel (fila, em orçamento, com o cliente, confirmado).', 'loghub', '#/comercial/kanban'],
+    ['Key Accounts › Carteira', 'Key Accounts › Carteira', 'Igual.', 'int', '#/key-accounts/carteira'],
+    ['Key Accounts › Validações', 'Key Accounts › Validações', 'Igual.', 'int', '#/key-accounts/validacoes'],
+    ['Key Accounts › Pedidos', 'Key Accounts › Pedidos', 'Igual; o faturado vem do Datasul, não do XML.', 'int', '#/key-accounts/pedidos'],
+    ['Key Accounts › Previsão', 'Key Accounts › Previsão', 'Igual.', 'int', '#/key-accounts/previsao'],
+    ['Key Accounts › Financeiro', 'Key Accounts › Financeiro', 'Igual; as notas vêm do Datasul.', 'int', '#/key-accounts/financeiro'],
+    ['Key Accounts › Expedição', 'Key Accounts › Expedição', 'Igual.', 'int', '#/key-accounts/expedicao'],
+    ['Key Accounts › Triangulação', 'Key Accounts › Triangulação', 'Igual.', 'int', '#/key-accounts/triangulacao'],
+    ['Key Accounts › E-mails', 'Key Accounts › E-mails', 'Igual.', 'int', '#/key-accounts/emails'],
+    ['Painel de Key Account (por conta)', 'Key Accounts › Arco, Somos, Moderna', 'A visão da conta entra no LogHub; o que hoje se lança no admin dele vai para Cadastro da conta.', 'int', '#/key-accounts/conta/arco'],
+    ['Orçamentos › Cotações e Propostas', 'Comercial › Orçamentos e Kanban', 'O LogHub já centraliza as propostas: a proposta nasce nele. Some a importação do Painel e a leitura do grupo de e-mail.', 'loghub', '#/comercial/orcamentos'],
+    ['Orçamentos › Nova proposta e Simular preço', 'Comercial › Novo orçamento (calculadora)', 'Já existe no LogHub.', 'loghub', '#/comercial/orcamentos'],
+    ['Orçamentos › Logística', 'Administração › Logística', 'Já existe no LogHub.', 'loghub', '#/admin/logistica'],
+    ['Orçamentos › Operação · PCP', 'Produção › Programação de impressão', 'Já existe no LogHub.', 'loghub', '#/producao/programacao-de-impressao'],
+    ['Orçamentos › Administração', 'Administração › Referência de preços e Calculadora digital', 'Já existe no LogHub.', 'loghub', '#/admin/referencia-de-precos'],
+    ['Comercial › Forecast', 'Financeiro › Forecast', 'Já existe no LogHub (fora do menu); volta ao menu com as abas do Integrador.', 'int', '#/financeiro/forecast'],
+    ['Comercial › Contratos', 'Financeiro › Contratos', 'Igual.', 'int', '#/financeiro/contratos'],
+    ['Comercial › Números para sócios', 'Financeiro › Números para sócios', 'Igual.', 'int', '#/financeiro/socios'],
+    ['Indicadores › Indicadores comerciais e Análise de cotações', 'Comercial › Indicadores', 'Igual.', 'int', '#/comercial/indicadores'],
+    ['Indicadores › Rentabilidade', 'Financeiro › Relatório de faturamento', 'Já existe no LogHub (MG1).', 'loghub', '#/financeiro/relatorio-de-faturamento'],
+    ['Dados › Entradas', 'Key Accounts › Entradas', 'Fica só o que o LogHub não recebe sozinho: calculadora, SPG/PPG, PCP, mapa de saída, triangulação e pedidos.', 'ent', '#/key-accounts/entradas'],
+    ['Dados › Cadastros', 'Administração › Usuários e Key Accounts › Cadastro da conta', 'Pessoas e perfis no LogHub; empresas, BP, meta e forecast da conta no Cadastro da conta.', 'ent', '#/key-accounts/cadastro'],
+    ['Dados › Integrações', 'Administração › Integrações', 'Já existe no LogHub.', 'loghub', '#/admin/integracoes'],
+    ['Dados › Uso do sistema', 'Administração › Uso do sistema', 'Igual.', 'int', '#/admin/uso'],
+  ];
+  const SAI = ['Leitura dos XMLs de NF-e, CC-e e cancelamentos (vem do Datasul)', 'Importar o Painel de Orçamentos', 'Ler o e-mail do grupo de orçamentos para abrir cotação (a proposta nasce no LogHub)', 'Sincronização da calculadora', 'Fontes do forecast "Calculadora" e "Painel de Orçamentos"'];
   function home() {
-    const mods = Object.entries(MODS).map(([k, v]) => `<a class="mod" href="#/${k}/${v.nav[0][0]}"><div class="ic">${ic(v.icon)}</div><div><div class="t">${v.nome}</div><div class="d">${v.desc}</div></div>${v.novo ? tagNew() : ''}</a>`).join('');
+    const mods = Object.entries(MODS).map(([k, v]) => `<a class="mod" href="#/${k}/${firstPage(k)}"><div class="ic">${ic(v.icon)}</div><div><div class="t">${v.nome}</div><div class="d">${v.desc}</div></div>${tag(v.tag)}</a>`).join('');
+    const como = t => t === 'int' ? '<span class="badge">trazida do Integrador</span>' : t === 'ent' ? '<span class="badge new">entrada nova</span>' : '<span class="badge good">já existe no LogHub</span>';
     return `<div class="shell"><aside class="sidebar"><div class="mod-switch"><div class="logo">LH</div><div><div class="t1">LogHub</div><div class="t2">Log&amp;Print</div></div></div>
-      <nav class="nav"><div class="group">Módulos</div>${Object.entries(MODS).map(([k, v]) => `<a href="#/${k}/${v.nav[0][0]}">${ic(v.icon)}<span>${v.nome}</span>${v.novo ? tagNew() : ''}</a>`).join('')}</nav>
+      <nav class="nav"><div class="group">Módulos</div>${Object.entries(MODS).map(([k, v]) => `<a href="#/${k}/${firstPage(k)}">${ic(v.icon)}<span>${v.nome}</span>${tag(v.tag)}</a>`).join('')}</nav>
       <div class="user">${ic('user')}<span>${D.usuario}</span></div></aside>
       <main class="main">${head('Módulos', 'Escolha a área do LogHub que você quer abrir.')}
-      ${note('<b>Protótipo da migração do Integrador.</b> As telas marcadas com <span class="tag-new" style="margin:0">novo</span> são a proposta; as demais seguem o LogHub de hoje. Todos os dados são de exemplo. Comece pela <a href="#/comercial/mesa">Mesa do dia</a> ou pela <a href="#/key-accounts/visao">Visão da conta</a>.')}
-      <div class="mods">${mods}</div></main></div>`;
-  }
-
-  // ================= COMERCIAL =================
-  function mesa() {
-    const pend = D.entrada.filter(e => !S.resolvidos[e.id]).length;
-    return head('Mesa do dia', 'Bom dia, Ricardo. O que pede a sua ação hoje, das três contas e do resto da carteira.', '<a class="btn primary" href="#/comercial/orcamentos/novo">Novo orçamento</a>') +
-      note('<b>Substitui a tela inicial do Integrador.</b> Junta num lugar só o que hoje fica espalhado em sinos, filas de e-mail e painéis: entrada do cliente, validações a vencer, consultas ao PCP e a meta do mês.') +
-      `<div class="grid g4" style="margin-bottom:16px">
-        ${stat('Caixa de entrada', pend, 'e-mails do cliente para confirmar', '#/comercial/entrada')}
-        ${stat('Prontas para confirmar', 24, 'propostas com retorno do cliente', '#/comercial/orcamentos')}
-        ${stat('Validação a vencer', 2, 'lotes da Arco a menos de 7 dias úteis da coleta', '#/key-accounts/validacao')}
-        ${stat('Em aberto com o cliente', 'R$ 2,98 mi', '186 negócios · 62 em orçamento', '#/comercial/kanban')}
-      </div>
-      <div class="grid g2">
-        <div class="card"><div class="card-head"><div><h2>Para fazer hoje</h2><p class="sub mt0">Ordenado pelo que vence primeiro</p></div></div>
-          ${table(['', 'O quê', 'Conta', 'Prazo'], [
-            ['bad', 'Lote V3 · Escola da Inteligência · Fundamental 1 não foi enviado para validação', 'arco', 'coleta 28/12 · 6 dias úteis', '#/key-accounts/validacao/V3-EI-FUND1'],
-            ['warn', 'Pedido 88231 com 1 linha sem item vinculado', 'arco', 'recebido 15/12', '#/comercial/pedidos/88231'],
-            ['warn', 'Cotação 400871: retorno ao cliente até 19/12 (312 itens)', 'moderna', '19/12', '#/comercial/orcamentos/grupos/GRUPO-27'],
-            ['', 'Cotarys 2254: PCP respondeu, 3 itens a liberar', 'somos', 'expira 20/12', '#/comercial/orcamentos/59'],
-            ['', 'Chamado 1287 aguardando preço da calculadora', 'arco', 'coleta 22/01', '#/comercial/orcamentos/56'],
-          ].map(r => `<tr class="click" data-href="${r[4]}"><td>${r[0] ? `<span class="badge ${r[0]}">!</span>` : ''}</td><td>${r[1]}</td><td>${chip(r[2])}</td><td class="sm">${r[3]}</td></tr>`))}
-        </div>
-        <div class="card"><h2>Meta do mês · time interno</h2><p class="sub">dezembro de 2026</p>
-          <div class="row"><b style="font-size:22px">R$ 587.212,84</b><span class="muted">de R$ 2.000.000,00 · 29,4%</span></div>
-          <div class="bar"><i style="width:29.4%"></i></div>
-          <p class="muted" style="margin:8px 0 14px">63 pedidos confirmados · faltam R$ 1.412.787,16 · abaixo do ritmo (52% do período)</p>
-          <div class="sect-title">Key Accounts no mês</div>
-          ${D.contas.map(c => `<div class="hbars" style="margin-bottom:6px"><span>${chip(c.id)}</span><div class="track"><i class="b" style="width:${c.fcMes / 60000}%"></i><i style="width:${c.fatMes / 60000}%"></i></div><span class="num muted">${mi(c.fatMes)} de ${mi(c.fcMes)}</span></div>`).join('')}
-          <div class="legend" style="margin-top:8px"><span><i style="background:var(--primary)"></i>faturado</span><span><i style="background:#9cc6e4"></i>forecast</span></div>
-        </div>
-      </div>`;
-  }
-
-  function entrada() {
-    const filt = S.inboxFiltro;
-    const items = D.entrada.filter(e => filt === 'todos' || e.conta === filt);
-    const sel = D.entrada.find(e => e.id === S.inboxSel) || items[0];
-    const list = items.map(e => `<div class="inbox-item ${sel && e.id === sel.id ? 'sel' : ''}" data-inbox="${e.id}">
-        <span class="from">${esc(e.de)}</span><span class="muted">${e.recebido}</span>
-        <span class="subj">${esc(e.assunto)}</span>
-        <span class="sug">${chip(e.conta)} <span class="badge gray">${e.tipo}</span> ${S.resolvidos[e.id] ? badge(S.resolvidos[e.id]) : (e.conf === 'baixa' ? '<span class="badge bad">precisa de você</span>' : `<span class="muted">sugestão: confiança ${e.conf}</span>`)}</span></div>`).join('');
-    const det = sel ? `<div class="card"><div class="card-head"><div><h2>${esc(sel.assunto)}</h2><p class="sub mt0">${esc(sel.de)} · ${sel.recebido}</p></div></div>
-        <div class="mail">${esc(sel.corpo)}</div>
-        <div class="sect-title">O que o LogHub vai gravar</div>
-        <div class="tbl-wrap"><table class="diff"><tbody>${sel.grava.map(([k, v]) => `<tr><td>${k}</td><td><span class="newv">${esc(v)}</span></td></tr>`).join('')}</tbody></table></div>
-        ${S.resolvidos[sel.id] ? `<div class="alert good" style="margin-top:14px">${S.resolvidos[sel.id]} · registrado no histórico do grupo com o link desta mensagem.</div>` :
-        `<div class="row" style="margin-top:14px"><button class="btn primary" data-act="inbox-ok" data-id="${sel.id}">Confirmar</button><button class="btn" data-act="inbox-link" data-id="${sel.id}">Vincular a outro</button><button class="btn ghost" data-act="inbox-ign" data-id="${sel.id}">Não é do LogHub</button></div>`}
-      </div>` : '<div class="stub">Nada na caixa.</div>';
-    return head('Caixa de entrada', 'E-mails que chegam do cliente: o LogHub sugere o vínculo e você confirma.', '<a class="btn" href="#/admin/integracoes">Configurar caixas</a>') +
-      note('<b>Uma fila só para o que vem de fora:</b> chamado da Arco, liberação no Cotarys, pedido por e-mail, cotação nova da Moderna. Retorno do PCP, consulta de prazo e formalização interna não passam aqui: acontecem dentro do LogHub. Troca as rotinas de hora em hora e os sinos separados do Integrador.') +
-      `<div class="toolbar"><div class="seg">${[['todos', 'Todas'], ['arco', 'Arco'], ['somos', 'Somos'], ['moderna', 'Moderna']].map(([k, t]) => `<button class="${filt === k ? 'on' : ''}" data-inboxf="${k}">${t}</button>`).join('')}</div><span class="muted">${items.length} mensagens · ${items.filter(e => !S.resolvidos[e.id]).length} para confirmar</span></div>
-      <div class="split"><div class="card" style="padding:0;overflow:hidden">${list}</div>${det}</div>`;
-  }
-
-  function orcamentos(q) {
-    const tab = q.get('aba') || 'orcamentos';
-    const f = q.get('conta') || 'todas';
-    const st = q.get('st') || 'abertos';
-    const tabs = tabsLinks([['orcamentos', 'Orçamentos', '#/comercial/orcamentos'], ['grupos', 'Grupos', '#/comercial/orcamentos?aba=grupos']], tab);
-    const contaSel = `<select class="input" data-qs="conta"><option value="todas">Todas as contas</option>${D.contas.map(c => `<option value="${c.id}" ${f === c.id ? 'selected' : ''}>${c.nome}</option>`).join('')}</select>`;
-    if (tab === 'grupos') {
-      const rows = Object.entries(D.grupos).filter(([, g]) => f === 'todas' || g.conta === f).map(([k, g]) => `<tr class="click" data-href="#/comercial/orcamentos/grupos/${k}"><td><a class="id">${k}</a></td><td>${esc(g.cliente)} ${chip(g.conta)}</td><td>${esc(g.titulo)}</td><td>${caminhoChip(g.caminho)}</td><td class="num">${g.itens}</td><td>${g.criado}</td></tr>`);
-      return head('Orçamentos', 'Primeira etapa do fluxo comercial. Cada grupo reúne os orçamentos de um pedido do cliente.', '<a class="btn primary" href="#/comercial/orcamentos/novo">Novo orçamento</a>') + tabs +
-        `<div class="card"><div class="toolbar"><input class="input grow" placeholder="GRUPO, número do cliente (chamado, cotação, Cotarys), descrição ou cliente">${contaSel}</div>
-        ${table(['Grupo', 'Cliente', 'Título', 'Caminho', { t: 'Itens', num: 1 }, 'Criado'], rows)}</div>`;
-    }
-    const list = D.orcamentos.filter(o => (f === 'todas' || o.conta === f));
-    const rows = list.map(o => `<tr class="click" data-href="#/comercial/orcamentos/${o.id}">
-      <td style="white-space:nowrap"><a class="id">${o.id}</a><div class="sm"><a href="#/comercial/orcamentos/grupos/${o.grupo}">${o.grupo} · item ${o.item}</a></div></td>
-      <td style="min-width:140px">${esc(o.cliente)}${o.conta ? '<br>' + chip(o.conta) : ''}</td>
-      <td style="min-width:180px">${esc(o.desc)}${o.numCli ? `<div class="sm">${esc(o.numCli)}</div>` : ''}</td>
-      <td class="num">${o.tiragem}</td>
-      ${['calc', 'tab', 'sem'].includes(o.caminho) ? `<td colspan="2">${o.preco ? `<b>${o.preco}</b>` : '<span class="badge gray">sem preço</span>'}<div class="sm">${D.caminhos[o.caminho].nome} ${tagNew()}</div></td>` :
-        `<td>${o.xl === 'falha' ? '<span class="badge bad">Falha no cálculo (Price Service)</span>' : o.xl ? `<b>${o.xl}</b><div class="sm">${o.tiragem} ex.</div>` : '<span class="muted">—</span>'}</td><td>${o.dig ? `<b>${o.dig}</b><div class="sm">${o.tiragem} ex.</div>` : '<span class="muted">—</span>'}</td>`}
-      <td>${badge(o.status)}</td><td class="sm">${o.atual}</td></tr>`);
-    return head('Orçamentos', 'Primeira etapa do fluxo comercial. Cada grupo reúne os orçamentos de um pedido do cliente.', '<a class="btn primary" href="#/comercial/orcamentos/novo">Novo orçamento</a>') + tabs +
-      note('<b>O que muda nesta lista:</b> filtro por conta Key Account, busca pelo número do cliente (chamado, cotação 400871, Cotarys 2254.58, CSC) e, nas colunas de preço, o valor que vem da calculadora da Arco ou da tabela do Cotarys, com a origem embaixo.') +
-      `<div class="card"><div class="toolbar"><input class="input grow" placeholder="Número, GRUPO, nº do cliente, descrição, código ou cliente">${contaSel}
-        <div class="seg">${['Abertos', 'Ganhos', 'Perdidos', 'Todos'].map(t => `<button class="${t.toLowerCase() === st ? 'on' : ''}">${t}</button>`).join('')}</div></div>
-      ${table(['Orçamento', 'Cliente', 'Descrição', { t: 'Tiragem', num: 1 }, 'XL106', 'Digital', 'Status', 'Atualizado'], rows)}</div>`;
-  }
-
-  function novoOrcamento() {
-    const card = (k, ex, nv) => `<a class="choice" href="${k === 'esp' ? '#/comercial/orcamentos/55' : k === 'plan' ? '#/comercial/orcamentos/grupos/GRUPO-27' : k === 'calc' ? '#/comercial/orcamentos/grupos/GRUPO-29' : k === 'tab' ? '#/comercial/orcamentos/59' : '#/comercial/orcamentos/56'}">
-      <div class="t">${D.caminhos[k].nome} ${nv ? tagNew() : ''}</div><div class="d">${D.caminhos[k].desc}</div><div class="ex">${ex}</div></a>`;
-    return head('Novo orçamento', 'Escolha por onde o orçamento entra. Todos os caminhos chegam ao mesmo item, executivo e confirmado.', '', crumbs([['Orçamentos', '#/comercial/orcamentos'], ['Novo']])) +
-      note('<b>Origem do preço no item.</b> Hoje o LogHub só tem o caminho <i>Especificar produto</i>. A proposta acrescenta caminhos para o preço que não nasce na nossa calculadora, sem criar um fluxo à parte para a Arco ou para o Cotarys.') +
-      `<div class="grid g2">${card('esp', 'Ex.: Spot da Somos (CSC da Cogna), clientes da carteira geral.')}
-      ${card('plan', 'Ex.: Moderna, Santillana e SM: sobe a planilha padrão, cada linha vira um item.', true)}
-      ${card('calc', 'Ex.: Arco, ciclo V3: importa o Excel do ciclo e versão; o preço fica como prévia até validar.', true)}
-      ${card('tab', 'Ex.: Cotarys: sobe a planilha do portal (aba Estrutura); o preço vem da tabela vigente.', true)}
-      ${card('sem', 'Ex.: chamado da Arco que chegou pela caixa de entrada, ou ciclo previsto no BID.', true)}</div>`;
-  }
-
-  function grupo(id) {
-    const g = D.grupos[id];
-    if (!g) return head(id, 'Grupo de orçamentos') + '<div class="stub">Grupo do LogHub atual, sem mudanças nesta proposta.</div>';
-    const itens = D.orcamentos.filter(o => o.grupo === id);
-    let extra = '', actions = '<a class="btn primary" href="#/comercial/orcamentos/novo">Adicionar item</a>';
-    if (g.caminho === 'plan') {
-      actions = '<button class="btn" data-act="importar-plan">Subir planilha do cliente</button><button class="btn primary" data-act="lote">Fechamento em lote</button>';
-      extra = note('<b>Fechamento em lote.</b> A Moderna devolve a planilha só com o que fechou. Você sobe a planilha devolvida: o que está nela vira executivo e o resto perde com motivo (inclusive <i>Não cotado</i>). O grupo fica <i>Confirmado parcial</i>.') +
-        `<div class="alert warn">Retornar ao cliente até <b>${g.retornarAte}</b>. Sem retorno do cliente em 3 dias úteis após a proposta, o LogHub sugere cobrar ou declinar.</div>`;
-    }
-    if (g.caminho === 'calc') {
-      actions = '<button class="btn" data-act="spg">Gerar colagem da SPG</button><button class="btn primary" data-act="importar-calc">Importar calculadora</button>';
-      extra = note('<b>Grupo que nasce antes do preço.</b> O ciclo V3 abriu com os SKUs da SPG e sem preço. A previsão do BID (R$ 3,0 mi) foi lançada no forecast e vai saindo sozinha à medida que cada SKU ganha preço, sem contar duas vezes.') +
-        `<div class="grid g4" style="margin-bottom:16px">${stat('SKUs no ciclo', g.itens, 'lidos da SPG/PPG')}${stat('Sem preço', g.semPreco, 'aguardando a calculadora')}${stat('Previsão do BID restante', 'R$ 0,42 mi', 'de R$ 3,0 mi lançados')}${stat('Calculadora vigente', 'V3 · v4', 'importada em 16/12 por Mateus')}</div>`;
-    }
-    if (g.caminho === 'sem') {
-      actions = '<button class="btn" data-act="importar-calc">Importar calculadora</button><a class="btn primary" href="#/comercial/orcamentos/56">Abrir item</a>';
-      extra = note('Grupo aberto pela <a href="#/comercial/entrada">Caixa de entrada</a> a partir do e-mail <i>Solicitação de prazo: Chamado 1287</i>. Prazo pedido, consulta ao PCP e formalização ficam no histórico do grupo.');
-    }
-    if (g.caminho === 'tab') extra = note('<b>Lote do Cotarys.</b> 9 SKUs com preço da tabela vigente (mantida no LogHub com histórico de reajustes). A consulta de prazo vai ao PCP dentro do LogHub; a liberação chega pela caixa de entrada.');
-    const synth = g.caminho === 'plan' ? [['213', 'Araribá Mais Geografia 6º ano', '9.800', 'R$ 70.120,00'], ['214', 'Araribá Mais História 6º ano', '9.800', 'R$ 69.880,00'], ['215', 'Buriti Mais Português 3º ano', '14.200', 'R$ 81.020,00']] : g.caminho === 'calc' ? [['15', 'LP 6º ano Matemática V3 · caderno', '36.800', 'sem preço'], ['16', 'LP 6º ano Português V3 · vol. 1', '18.400', 'R$ 118.800,00']] : [];
-    const rows = itens.map((o, i) => `<tr class="click" data-href="#/comercial/orcamentos/${o.id}"><td>${o.item}</td><td><a class="id">${o.id}</a></td><td>${esc(o.desc)}</td><td class="sm">${esc(o.numCli)}</td><td class="num">${o.tiragem}</td><td>${o.preco || o.xl || '<span class="muted">—</span>'}</td><td>${badge(o.status)}</td></tr>`)
-      .concat(synth.map(s => `<tr><td>${s[0]}</td><td class="muted">—</td><td>${s[1]}</td><td class="sm">${g.caminho === 'plan' ? '400871' : 'V3'}</td><td class="num">${s[2]}</td><td>${s[3] === 'sem preço' ? '<span class="badge gray">sem preço</span>' : s[3]}</td><td>${badge(s[3] === 'sem preço' ? 'Aguardando preço' : 'Aberto')}</td></tr>`));
-    return crumbs([['Orçamentos', '#/comercial/orcamentos?aba=grupos'], [id]]) + head(`${id}`, `Grupo de orçamentos · ${esc(g.cliente)} · ${esc(g.titulo)}`, actions) + extra +
-      `<div class="card"><div class="kv"><div><div class="k">Cliente</div><div class="v">${esc(g.cliente)}<small>${chip(g.conta)}</small></div></div><div><div class="k">Caminho</div><div class="v">${D.caminhos[g.caminho].nome}</div></div><div><div class="k">Número do cliente ${tagNew()}</div><div class="v">${esc(g.titulo.split(' · ')[0])}</div></div><div><div class="k">Criado</div><div class="v">${g.criado}</div></div></div></div>
-      <div class="card"><h2>Orçamentos <span class="count">(${g.itens})</span></h2><p class="sub">${g.itens > rows.length ? `Mostrando ${rows.length} de ${g.itens}.` : ''}</p>${table(['#', 'Orçamento', 'Descrição', 'Nº do cliente', { t: 'Tiragem', num: 1 }, 'Preço', 'Status'], rows)}</div>`;
-  }
-
-  // ---- detalhe do orçamento ----
-  function stepper(steps, cur, base) {
-    const idx = steps.findIndex(s => s[0] === cur);
-    return `<div class="stepper">${steps.map((s, i) => `${i ? `<div class="step-line ${i <= idx ? 'done' : ''}"></div>` : ''}<a class="step ${i < idx ? 'done' : ''} ${i === idx ? 'cur' : ''}" href="${base}?etapa=${s[0]}"><span class="dot">${i < idx ? '✓' : i + 1}</span><span class="lbl">${s[1]}${s[2] ? ' ' + tagNew() : ''}</span></a>`).join('')}</div>`;
-  }
-
-  function orcamento(id, q) {
-    const o = D.orcamentos.find(x => x.id === +id);
-    if (!o) return '<div class="stub">Orçamento não encontrado.</div>';
-    const base = `#/comercial/orcamentos/${o.id}`;
-    const top = crumbs([['Orçamentos', '#/comercial/orcamentos'], [o.grupo, `#/comercial/orcamentos/grupos/${o.grupo}`], [String(o.id)]]);
-    const hd = (actions) => top + head(`Orçamento ${o.id} ${badge(o.status)}`, `${esc(o.desc)} · ${esc(o.cliente)} ${o.numCli ? `· <b>${esc(o.numCli)}</b>` : ''}`, actions);
-    if (o.caminho === 'calc') return orcCalc(o, q.get('etapa') || 'preco', base, hd);
-    if (o.caminho === 'tab') return orcTab(o, q.get('etapa') || 'prazo', base, hd);
-    if (o.caminho === 'sem') return hd('<button class="btn primary" data-act="importar-calc">Importar calculadora</button>') +
-      note('<b>Item sem preço.</b> Nasceu do chamado 1287 pela caixa de entrada. Fica no forecast como previsão do chamado formalizado até a calculadora da Arco trazer o preço.') +
-      stepper([['esp', 'Especificação'], ['preco', 'Preço do cliente', 1], ['val', 'Validação', 1], ['ped', 'Pedido', 1]], 'esp', base) +
-      `<div class="card"><h2>Chamado 1287</h2><p class="sub">Dados lidos do e-mail e da PPG anexa</p><div class="kv"><div><div class="k">Marca</div><div class="v">Raízes</div></div><div><div class="k">Ciclo</div><div class="v">V3 2027</div></div><div><div class="k">Coleta desejada</div><div class="v">22/01/2027</div></div><div><div class="k">Prazo respondido</div><div class="v">20/01/2027<small>consulta ao PCP no LogHub</small></div></div></div></div>`;
-    return orcPadrao(o, q.get('etapa') || (o.caminho === 'plan' ? 'ajuste' : 'esp'), base, hd);
-  }
-
-  function orcPadrao(o, step, base, hd) {
-    const steps = [['esp', 'Especificação'], ['tec', 'Escolha da tecnologia'], ['log', 'Logística'], ['dem', 'Demonstrativo'], ['ajuste', 'Ajuste de proposta'], ['prop', 'Proposta']];
-    let body = '';
-    if (step === 'esp') {
-      body = `<div class="card"><h2>Especificações</h2><p class="sub">Como hoje no LogHub, com os campos das Key Accounts</p>
-        <div class="sect-title">Projeto</div><div class="kv"><div><div class="k">Cliente</div><div class="v">${esc(o.cliente)}</div></div><div><div class="k">Grupo</div><div class="v">${o.grupo} · item ${o.item}</div></div><div><div class="k">Caminho</div><div class="v">${D.caminhos[o.caminho].nome}</div></div><div><div class="k">Tiragens</div><div class="v">${o.tiragem}</div></div></div>
-        <div class="sect-title">Key Account ${tagNew()}</div><div class="kv">
-          <div><div class="k">Número do cliente</div><div class="v">${esc(o.numCli || '—')}</div></div>
-          <div><div class="k">CNPJ e destino</div><div class="v">${o.conta === 'somos' ? 'CD Barueri<small>02.541.982/0012-07</small>' : 'CD Jundiaí<small>62.136.304/0003-87</small>'}</div></div>
-          <div><div class="k">Doação</div><div class="v">${o.conta === 'somos' ? '1 por item' : '120 exemplares'}<small>produzido ${o.conta === 'somos' ? '4.001' : '12.120'} · vendido ${o.tiragem}</small></div></div>
-          <div><div class="k">Diluir doação no preço</div><div class="v">${o.conta === 'somos' ? 'Não' : 'Sim'}<small>como a calculadora digital já permite</small></div></div></div>
-        <div class="sect-title">Produto</div><div class="kv"><div><div class="k">Composição</div><div class="v">Livro</div></div><div><div class="k">Formato</div><div class="v">205 × 275 mm</div></div><div><div class="k">Miolo</div><div class="v">Offset 75 g · 4/4<small>256 páginas</small></div></div><div><div class="k">Capa</div><div class="v">Cartão 250 g · 4/0</div></div></div></div>`;
-    } else if (step === 'ajuste') {
-      body = note('<b>Rodadas de negociação.</b> O Integrador não guarda as rodadas. Aqui cada rodada fica registrada (preço inicial, desconto pedido, fechado), com a alçada de desconto e margem.') +
-        `<div class="card"><div class="card-head"><div><h2>Ajuste de proposta</h2><p class="sub mt0">Tiragem ${o.tiragem} · Plana · XL106</p></div><div class="actions"><button class="btn" data-act="rodada">Nova rodada</button></div></div>
-        ${table(['Rodada', 'Data', { t: 'Por exemplar', num: 1 }, { t: 'Total', num: 1 }, { t: 'Desconto', num: 1 }, { t: 'Margem', num: 1 }, 'Alçada', 'Quem'], [
-          `<tr><td>1 · inicial</td><td>10/12/2026</td><td class="num">R$ 7,73</td><td class="num">R$ 92.760,00</td><td class="num">—</td><td class="num">26,1%</td><td>${badge('Aberto')}</td><td>Ricardo</td></tr>`,
-          `<tr><td>2 · pedido do cliente</td><td>13/12/2026</td><td class="num">R$ 7,25</td><td class="num">R$ 87.000,00</td><td class="num">6,2%</td><td class="num">21,4%</td><td><span class="badge warn">acima da alçada</span></td><td>Vitor (Moderna)</td></tr>`,
-          `<tr><td>3 · fechado</td><td>16/12/2026</td><td class="num">R$ 7,37</td><td class="num"><b>R$ 88.410,00</b></td><td class="num">4,7%</td><td class="num">22,9%</td><td>${badge('Validado')} <span class="sm">Marcos</span></td><td>Ricardo</td></tr>`])}
-        <p class="muted" style="margin-top:10px">Várias tiragens no mesmo item: conta a menor; as outras ficam registradas como também orçadas.</p></div>`;
-    } else if (step === 'prop') {
-      body = `<div class="card"><div class="card-head"><div><h2>Proposta</h2><p class="sub mt0">Igual ao LogHub atual. Para a Moderna, a planilha volta preenchida no formato do cliente.</p></div><div class="actions"><button class="btn">Emitir PDF</button><button class="btn primary">Baixar planilha do cliente ${tagNew()}</button></div></div>
-        ${table([{ t: 'Tiragem', num: 1 }, 'Processo', { t: 'Frete', num: 1 }, { t: 'Por exemplar', num: 1 }, { t: 'Total', num: 1 }, { t: 'Margem', num: 1 }], [`<tr><td class="num">${o.tiragem}</td><td>Plana · XL106</td><td class="num">R$ 1.240,00</td><td class="num">R$ 7,37</td><td class="num"><b>${o.xl || 'R$ 88.410,00'}</b></td><td class="num">22,9%</td></tr>`])}</div>`;
-    } else body = '<div class="stub">Etapa igual à do LogHub atual.</div>';
-    return hd('<button class="btn primary">Reespecificar e reenviar</button><button class="btn">Gerar executivo</button><button class="btn danger">Perdido</button>') + stepper(steps, step, base) + body;
-  }
-
-  function orcCalc(o, step, base, hd) {
-    const steps = [['esp', 'Especificação'], ['preco', 'Preço do cliente', 1], ['val', 'Validação', 1], ['ped', 'Pedido e NF', 1]];
-    let body = '';
-    if (step === 'esp') body = note('Lido da SPG/PPG do ciclo: SKU, tiragem, árvore do kit e destinos. A aba de especificações da calculadora completa papel, gramatura, cores e volume.') +
-      `<div class="card"><h2>Especificação do SKU 7718204</h2><div class="kv" style="margin-top:12px"><div><div class="k">Kit</div><div class="v"><a href="#/key-accounts/kits">KIT-6M-01</a><small>1 por kit</small></div></div><div><div class="k">Tiragem</div><div class="v">18.400</div></div><div><div class="k">Formato</div><div class="v">205 × 275 mm</div></div><div><div class="k">Miolo</div><div class="v">Offset 75 g · 4/4 · 224 p.</div></div></div>
-      <div class="sect-title">Destinos</div>${table(['Destino', 'CNPJ', 'Código Datasul', { t: 'Quantidade', num: 1 }], [`<tr><td>CD Cajamar</td><td>22.415.009/0004-84</td><td>5190-04</td><td class="num">12.000</td></tr>`, `<tr><td>CD Fortaleza</td><td>22.415.009/0007-27</td><td>5190-07</td><td class="num">6.400</td></tr>`])}</div>`;
-    if (step === 'preco') body = note('<b>Preço da calculadora do cliente.</b> A Arco valida o preço no Excel dela, que muda a cada ciclo. O LogHub importa o Excel por ciclo e versão, guarda a abertura e a aba de especificações, e nunca sobrescreve: cada importação é uma versão. Vigente = último validado; sem validado, a última prévia.') +
-      `<div class="card"><div class="card-head"><div><h2>Origem do preço</h2><p class="sub mt0">Calculadora Arco · ciclo V3 2027 · versão 4 · <span class="muted">CALC_ARCO_V3_v4.xlsx</span></p></div><div class="actions"><button class="btn" data-act="spg">Gerar colagem da SPG</button><button class="btn primary" data-act="importar-calc">Importar nova versão</button></div></div>
-        <div class="grid g2"><div>${table(['Abertura', { t: 'Unitário', num: 1 }], [['Serviço', '1,42'], ['Impressão', '2,61'], ['Acabamento', '0,88'], ['Manuseio', '0,34'], ['Custo adicional (acabadora)', '0,00'], ['Papel GRÁFICA', '0,00'], ['Papel ARCO', '1,79'], ['Papel ARCO TRIANG', '0,00']].map(r => `<tr><td>${r[0]}</td><td class="num">R$ ${r[1]}</td></tr>`).concat([`<tr><td><b>Total por exemplar</b></td><td class="num"><b>R$ 7,04</b></td></tr>`]))}</div>
-        <div><div class="stat" style="margin-bottom:12px"><div class="k">Preço vigente</div><div class="v">R$ 129.464,00</div><div class="d">18.400 × R$ 7,04 · versão 4 em validação</div></div>
-          <div class="alert info">Desconto de papel ARCO na NF: R$ 1,79 × quantidade faturada, pelo preço vigente na emissão. A NF vem do Datasul.</div>
-          <div class="alert good">Conferência da importação: 86 SKUs lidos = 86 gravados · R$ 3.912.410,00 lido = gravado.</div></div></div></div>
-      <div class="card"><h2>Versões do preço</h2><p class="sub">Versionado, nunca sobrescrito</p>${table(['Versão', 'Arquivo', 'Importado', { t: 'Unitário', num: 1 }, 'Estado'], [
-        `<tr><td>v1</td><td class="sm">CALC_ARCO_V3_v1.xlsx</td><td>02/12/2026 · Mateus</td><td class="num">R$ 7,21</td><td>${badge('Prévia')}</td></tr>`,
-        `<tr><td>v2</td><td class="sm">CALC_ARCO_V3_v2.xlsx</td><td>06/12/2026 · Mateus</td><td class="num">R$ 7,10</td><td>${badge('Prévia')}</td></tr>`,
-        `<tr><td>v3</td><td class="sm">CALC_ARCO_V3_v3.xlsx</td><td>11/12/2026 · Mateus</td><td class="num">R$ 7,10</td><td>${badge('Em correção')} <span class="sm">manuseio</span></td></tr>`,
-        `<tr><td><b>v4</b></td><td class="sm">CALC_ARCO_V3_v4.xlsx</td><td>16/12/2026 · Mateus</td><td class="num"><b>R$ 7,04</b></td><td>${badge('Em validação')}</td></tr>`])}</div>`;
-    if (step === 'val') body = `<div class="card"><div class="card-head"><div><h2>Lote V3 · SAE · Matemática 6º ano</h2><p class="sub mt0">12 SKUs · coleta 08/01/2027 · 14 dias úteis</p></div><div class="actions"><a class="btn" href="#/key-accounts/validacao/V3-SAE-MAT6">Abrir lote</a></div></div>
-      ${table(['Quando', 'Evento', 'Origem'], [`<tr><td>05/12 10:12</td><td>Lote enviado para validação</td><td>LogHub · Mateus</td></tr>`, `<tr><td>16/12 16:40</td><td>Validado, exceto SKU 7718204 (ajustar manuseio)</td><td>Caixa de entrada · confirmado por Mateus</td></tr>`, `<tr><td>17/12 08:12</td><td>Versão 4 importada e reenviada</td><td>LogHub · Mateus</td></tr>`])}</div>`;
-    if (step === 'ped') body = `<div class="card"><h2>Pedido e NF</h2><p class="sub">Linha do pedido do cliente → item → NF do Datasul</p>${table(['Pedido', 'Linha', 'Destino', { t: 'Pedido', num: 1 }, { t: 'Faturado', num: 1 }, { t: 'Saldo', num: 1 }, 'NF (Datasul)'], [
-      `<tr><td>—</td><td>—</td><td>CD Cajamar</td><td class="num">12.000</td><td class="num">0</td><td class="num">12.000</td><td class="muted">aguardando OC</td></tr>`,
-      `<tr><td>—</td><td>—</td><td>CD Fortaleza</td><td class="num">6.400</td><td class="num">0</td><td class="num">6.400</td><td class="muted">aguardando OC</td></tr>`])}
-      <p class="muted" style="margin-top:10px">A OC segue o SKU, não o lote: cada linha do pedido baixa o saldo deste item.</p></div>`;
-    return hd('<button class="btn">Gerar executivo</button><button class="btn danger">Cancelar SKU</button>') + stepper(steps, step, base) + body;
-  }
-
-  function orcTab(o, step, base, hd) {
-    const steps = [['esp', 'Especificação'], ['preco', 'Preço de tabela', 1], ['prazo', 'Prazo (PCP)'], ['lib', 'Liberação', 1]];
-    let body = '';
-    if (step === 'preco') body = `<div class="card"><h2>Preço de tabela</h2><p class="sub">Tabela Cotarys vigente · reajuste de 01/10/2026 · mantida por Denilson</p>${table(['SKU', 'Componentes', { t: 'Páginas', num: 1 }, { t: 'Tabela', num: 1 }, { t: 'Planilha', num: 1 }, 'Confere'], [
-      `<tr><td>2254.58</td><td>Biologia vol. 1</td><td class="num">196</td><td class="num">R$ 9,40</td><td class="num">R$ 9,40</td><td>${badge('Validado')}</td></tr>`,
-      `<tr><td>2254.59</td><td>Biologia vol. 2</td><td class="num">188</td><td class="num">R$ 9,12</td><td class="num">R$ 9,12</td><td>${badge('Validado')}</td></tr>`])}
-      <div class="alert good" style="margin-top:12px">Soma dos SKUs = Valor do Pacote no Cotarys (R$ 58.900,00).</div></div>`;
-    else if (step === 'prazo') body = note('A consulta de prazo vai ao PCP <b>dentro do LogHub</b>, como já acontece no fluxo padrão. Some a planilha montada no formato do time e o e-mail ao PCP.') +
-      `<div class="card"><div class="kv"><div><div class="k">Data pedida</div><div class="v">15/01/2027</div></div><div><div class="k">Respondida pelo PCP</div><div class="v">12/01/2027<small>atende · 16/12 16:05</small></div></div><div><div class="k">Expira no Cotarys</div><div class="v">20/12/2026</div></div><div><div class="k">Capacidade</div><div class="v">XL106 82% na semana<small><a href="#/producao/programacao-de-impressao">ver programação</a></small></div></div></div></div>
-      <div class="card"><h2>Duas quantidades e dois valores ${tagNew()}</h2><div class="kv" style="margin-top:10px"><div><div class="k">Vendido</div><div class="v">6.200</div></div><div><div class="k">Produzido</div><div class="v">6.209<small>+1 doação por item (9 itens)</small></div></div><div><div class="k">Valor orçado</div><div class="v">R$ 58.900,00<small>usado no forecast até o pedido chegar</small></div></div><div><div class="k">Valor do pedido</div><div class="v">—<small>risco sacado 365 dias · condição Datasul 719</small></div></div></div></div>`;
-    else if (step === 'lib') body = `<div class="card"><h2>Liberação no Cotarys</h2><p class="sub">Chega pela caixa de entrada; liberar ou declinar fecha os itens</p><div class="row"><button class="btn primary" data-act="toast" data-msg="Itens liberados: 3 · registrados no grupo">Liberar no Cotarys</button><button class="btn">Liberar parcial</button><button class="btn danger">Declinar no Cotarys</button></div></div>`;
-    else body = '<div class="stub">Lido da planilha do Cotarys (aba Estrutura): um item por SKU e nº do Cotarys; páginas = componentes + 4.</div>';
-    return hd('<button class="btn">Gerar executivo</button>') + stepper(steps, step, base) + body;
-  }
-
-  function executivos() {
-    return head('Executivos', 'Gerados a partir de orçamentos ganhos.') + `<div class="card">${table(['Executivo', 'Cliente', 'Itens', 'Status', 'Criado', 'Ações'], [
-      `<tr><td><a class="id">8</a></td><td>Editora Moderna ${chip('moderna')}</td><td>248 de 312 · cotação 400871</td><td>${badge('Aberto')}</td><td>17/12/2026 09:02</td><td><button class="btn sm">Confirmar</button> <button class="btn sm danger">Perdido</button></td></tr>`,
-      `<tr><td><a class="id">7</a></td><td>Somos Educação - Saraiva ${chip('somos')}</td><td>3 · Cotarys 2254</td><td>${badge('Aberto')}</td><td>16/12/2026 18:40</td><td><button class="btn sm">Confirmar</button> <button class="btn sm danger">Perdido</button></td></tr>`,
-      `<tr><td><a class="id">4</a></td><td>Arco Editorial Eireli ${chip('arco')}</td><td>1</td><td>${badge('Aberto')}</td><td>09/12/2026 06:50</td><td><button class="btn sm">Confirmar</button> <button class="btn sm danger">Perdido</button></td></tr>`,
-      `<tr><td><a class="id">1</a></td><td>TOYOTA DO BRASIL LTDA</td><td>1</td><td>${badge('Ganho')}</td><td>18/11/2026 06:09</td><td><a class="btn sm" href="#/comercial/confirmados">Abrir confirmado</a></td></tr>`])}</div>`;
-  }
-
-  function confirmados() {
-    return head('Confirmados', 'Gerados a partir de executivos ganhos.') + note('<b>Confirmado parcial e item em vários pedidos.</b> Um item confirmado pode virar vários pedidos do cliente (estado, CNPJ). O saldo do item soma os pedidos e baixa pela NF do Datasul.') +
-      `<div class="card">${table(['Confirmado', 'Cliente', 'Itens', { t: 'Valor', num: 1 }, 'Pedidos do cliente', 'Status'], [
-        `<tr><td><a class="id">3</a></td><td>Editora Moderna ${chip('moderna')}</td><td>248 de 312 (64 perdidos com motivo)</td><td class="num">R$ 1.499.050,00</td><td><a href="#/comercial/pedidos/267431">267431</a>, <a href="#/comercial/pedidos/267432">267432</a></td><td>${badge('Confirmado parcial')}</td></tr>`,
-        `<tr><td><a class="id">2</a></td><td>Somos Educação - Saraiva ${chip('somos')}</td><td>5</td><td class="num">R$ 98.210,00</td><td><a href="#/comercial/pedidos/4501877120">4501877120</a></td><td>${badge('Confirmado')}</td></tr>`,
-        `<tr><td><a class="id">1</a></td><td>TOYOTA DO BRASIL LTDA</td><td>1</td><td class="num">R$ 41.200,00</td><td class="muted">—</td><td>${badge('Aberto')}</td></tr>`])}</div>`;
-  }
-
-  function pedidos(q) {
-    const f = q.get('conta') || 'todas';
-    const rows = D.pedidos.filter(p => f === 'todas' || p.conta === f).map(p => `<tr class="click ${p.status === 'Conferir' ? 'warn-row' : ''}" data-href="#/comercial/pedidos/${p.num}"><td><a class="id">${p.num}</a><div class="sm">${p.data}</div></td><td>${chip(p.conta)}<div class="sm">${esc(p.emissor)}</div></td><td>${esc(p.destino)}<div class="sm">${p.cnpj}</div></td><td class="sm">${esc(p.origem)}</td><td class="num">${p.linhas}</td><td class="num">${p.valor}</td><td class="num">${p.faturado}</td><td class="num"><b>${p.saldo}</b></td><td>${badge(p.status)}</td></tr>`);
-    return head('Pedidos do cliente', 'Pedido de compra com as linhas do cliente, ligado aos itens e à NF do Datasul.', '<button class="btn primary" data-act="importar-pedido">Importar pedido</button>') +
-      note('<b>Nova tela.</b> Prioriza o pedido que já vem estruturado (XML do SAP Business Network da Cogna) e aceita PDF só onde não há alternativa, sempre conferido antes de gravar. O faturado vem direto do Datasul, sem XML pelo Gmail.') +
-      `<div class="card"><div class="toolbar"><input class="input grow" placeholder="Nº do pedido, SKU, item, NF ou destino"><select class="input" data-qs="conta"><option value="todas">Todas as contas</option>${D.contas.map(c => `<option value="${c.id}" ${f === c.id ? 'selected' : ''}>${c.nome}</option>`).join('')}</select></div>
-      ${table(['Pedido', 'Conta / emissor', 'Destino', 'Origem', { t: 'Linhas', num: 1 }, { t: 'Valor', num: 1 }, { t: 'Faturado', num: 1 }, { t: 'Saldo', num: 1 }, 'Status'], rows)}</div>`;
-  }
-
-  function pedido(num) {
-    const p = D.pedidos.find(x => x.num === num);
-    if (!p) return '<div class="stub">Pedido não encontrado.</div>';
-    const pend = p.status === 'Conferir';
-    const linhas = pend ? [
-      ['1', '7719001', 'Fundamental 1 · Matemática 1º ano', 'Orç. 70', '2.400', '0', '2.400', ''],
-      ['2', '7719002', 'Fundamental 1 · Matemática 2º ano', 'Orç. 71', '2.400', '0', '2.400', ''],
-      ['3', '7719003', 'Fundamental 1 · Português 1º ano', 'Orç. 72', '2.200', '0', '2.200', ''],
-      ['4', '7719090', 'Fundamental 1 · Projeto de vida', '<button class="btn sm primary" data-act="vincular">Vincular item</button>', '1.100', '0', '1.100', 'bad'],
-    ] : [
-      ['10', '2254.58', 'Biologia vol. 1', '<a href="#/comercial/orcamentos/59">Orç. 59</a>', '3.100', p.num === '4501882391' ? '0' : '3.100', p.num === '4501882391' ? '3.100' : '0', ''],
-      ['20', '2254.59', 'Biologia vol. 2', 'Orç. 59 · kit', '3.100', p.num === '4501882391' ? '0' : '1.700', p.num === '4501882391' ? '3.100' : '1.400', ''],
-      ['30', 'KIT-EM-BIO', 'Kit Ensino Médio Biologia', '<a href="#/key-accounts/kits">KIT-EM-BIO</a>', '3.100', '0', '3.100', ''],
-    ];
-    return crumbs([['Pedidos do cliente', '#/comercial/pedidos'], [p.num]]) + head(`Pedido ${p.num} ${badge(p.status)}`, `${esc(p.emissor)} · ${esc(p.destino)} · ${p.cnpj}`, '<button class="btn">Ver arquivo original</button>') +
-      (pend ? '<div class="alert warn">1 linha do PDF não achou item: o SKU 7719090 não está em nenhum orçamento da Arco. Vincule a um item ou marque como fora do pedido; o pedido só grava quando o total lido = total gravado.</div>' : '<div class="alert good">Conferência: 3 linhas lidas = 3 gravadas · valor lido = valor gravado.</div>') +
-      `<div class="card"><div class="kv"><div><div class="k">Origem</div><div class="v">${esc(p.origem)}</div></div><div><div class="k">Valor do pedido</div><div class="v">${p.valor}</div></div><div><div class="k">Faturado (Datasul)</div><div class="v">${p.faturado}</div></div><div><div class="k">Saldo</div><div class="v">${p.saldo}</div></div></div></div>
-      <div class="card"><h2>Linhas</h2><p class="sub">Cada linha baixa o saldo do item ligado</p>${table(['Linha', 'SKU', 'Descrição', 'Item do LogHub', { t: 'Pedido', num: 1 }, { t: 'Faturado', num: 1 }, { t: 'Saldo', num: 1 }], linhas.map(l => `<tr class="${l[7] ? 'bad-row' : ''}"><td>${l[0]}</td><td>${l[1]}</td><td>${l[2]}</td><td>${l[3]}</td><td class="num">${l[4]}</td><td class="num">${l[5]}</td><td class="num">${l[6]}</td></tr>`))}</div>
-      <div class="card"><h2>Notas fiscais (Datasul)</h2><p class="sub">Item da NF com pedido do cliente (xPed/nItemPed) e OP, direto do Datasul</p>${table(['NF', 'Emissão', 'Linha', 'OP', { t: 'Quantidade', num: 1 }, { t: 'Valor', num: 1 }], p.faturado === 'R$ 0,00' ? ['<tr><td colspan="6" class="muted">Nenhuma nota ainda.</td></tr>'] : [
-        `<tr><td>112.884</td><td>05/12/2026</td><td>10</td><td>OP 55120</td><td class="num">3.100</td><td class="num">R$ 29.140,00</td></tr>`, `<tr><td>112.990</td><td>11/12/2026</td><td>20</td><td>OP 55121</td><td class="num">1.700</td><td class="num">R$ 15.504,00</td></tr>`])}</div>`;
-  }
-
-  function kanban() {
-    const col = (t, n, cards) => `<div class="kcol"><h3>${t} <span class="badge gray">${n}</span></h3>${cards.map(c => `<a class="kcard" href="${c[4] || '#/comercial/orcamentos'}"><div class="t">${c[0]}</div><div class="s">${c[1]}</div><div class="f"><span class="chip">${c[2]}</span><span class="muted">${c[3]}</span></div></a>`).join('')}</div>`;
-    return head('Kanban', 'Acompanhe os negócios em aberto em cada etapa comercial.') + `<div class="toolbar"><select class="input"><option>Todas as contas</option><option>Arco</option><option>Somos</option><option>Moderna</option></select><span class="muted">${tagNew('novo: filtro por conta e caminho no cartão')}</span></div>
-      <div class="kanban">${col('Orçamentos', 38, [['Arco Editorial Eireli', 'Chamado 1287 · sem preço', 'Sem preço ainda', 'há 0 d', '#/comercial/orcamentos/56'], ['Somos Educação - Saraiva', 'Cotarys 2254 · 9 SKUs', 'Tabela do cliente', 'há 1 d', '#/comercial/orcamentos/59'], ['Panini Brasil Ltda', 'Homem-Aranha', 'Especificar produto', 'há 3 d']])}
-      ${col('Validação', 2, [['Arco Editorial Eireli', 'V3 · SAE · Matemática 6º', 'Calculadora do cliente', 'há 12 d', '#/key-accounts/validacao/V3-SAE-MAT6']])}
-      ${col('Proposta enviada', 4, [['Editora Moderna', 'Cotação 400871 · 312 itens', 'Planilha do cliente', 'há 1 d', '#/comercial/orcamentos/grupos/GRUPO-27']])}
-      ${col('Executivo', 3, [['Editora Moderna', 'Executivo 8 · 248 itens', 'Planilha do cliente', 'há 0 d', '#/comercial/executivos'], ['ADJI MENSWEAR', '5', 'Especificar produto', 'há 8 d', '#/comercial/executivos']])}
-      ${col('Confirmados', 1, [['TOYOTA DO BRASIL LTDA', '1', 'Especificar produto', 'há 29 d', '#/comercial/confirmados']])}</div>`;
-  }
-
-  function clientes() {
-    return head('Lista de clientes', 'Clientes cadastrados no Metrics, com busca por nome, código ou CNPJ/CPF.') + `<div class="card"><div class="toolbar"><input class="input grow" placeholder="Buscar"><select class="input"><option>Ativos</option></select></div>
-      ${table(['Código', 'Nome', 'CNPJ/CPF', `Conta Key Account ${tagNew()}`, 'Situação', { t: 'Orçamentos', num: 1 }], [
-        ['5184', 'Arco Editorial Eireli', '68.941.590/0001-90', 'arco', 12], ['5190', 'Arco Educação (SAP)', '22.415.009/0001-31', 'arco', 0], ['3302', 'Somos Educação - Saraiva', '02.541.982/0001-54', 'somos', 9], ['2410', 'Editora Moderna', '62.136.304/0001-15', 'moderna', 312], ['9829', 'VERBUM EDUCAÇÃO S.A.', '57.638.518/0002-53', '', 0], ['9828', 'EDITORA COSTA JURIDICA', '61.140.805/0001-25', '', 0]]
-        .map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3] ? `<a href="#/key-accounts/contas/${r[3]}">${chip(r[3])}</a>` : '<span class="muted">—</span>'}</td><td>${badge('Aberto').replace('Aberto', 'Ativo')}</td><td class="num">${r[4]}</td></tr>`))}</div>`;
+      <div class="mods" style="margin-bottom:28px">${mods}</div>
+      <div class="card"><h2>Onde cada tela do Integrador fica no LogHub</h2><p class="sub">Quem usava o Integrador encontra as mesmas telas. O que o LogHub já faz usa a tela dele; telas novas só para alimentar o que ele não recebe sozinho. Clique para abrir.</p>
+      ${table(['No Integrador', 'No LogHub', 'Como', ''], MAPA.map(r => `<tr class="click" data-href="${r[4]}"><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="sm" style="color:#444">${r[2]}</td><td>${como(r[3])}</td></tr>`))}
+      <div class="sect-title">Deixa de existir</div><div class="row">${SAI.map(x => `<span class="chip">${x}</span>`).join('')}</div></div>
+      <p class="muted">Protótipo com dados de exemplo.</p></main></div>`;
   }
 
   // ================= KEY ACCOUNTS =================
-  function visao(q) {
-    const id = q.get('c') || 'arco';
-    const c = conta(id);
-    const tabs = `<div class="tabs">${D.contas.map(x => `<a class="${x.id === id ? 'on' : ''}" href="#/key-accounts/visao?c=${x.id}">${x.nome}</a>`).join('')}</div>`;
-    const meses = ['jul', 'ago', 'set', 'out', 'nov', 'dez'];
-    const k = c.bpMes / 4200000;
-    const serie = [[3.9, 4.1, 4.2], [4.4, 4.0, 4.1], [4.0, 4.6, 4.5], [3.8, 3.5, 3.6], [4.1, 4.4, 4.3], [4.2, 5.15, 2.48]];
-    const bars = serie.map(s => `<div class="col"><i class="bp" style="height:${s[0] * k * 16}%"></i><i style="height:${s[1] * k * 16}%"></i><i class="fat" style="height:${s[2] * k * 16}%"></i></div>`).join('');
-    const pend = {
-      arco: [['Lote V3 · Escola da Inteligência não enviado', '#/key-accounts/validacao/V3-EI-FUND1', 'bad'], ['2 SKUs escorregaram na foto do PCP de 14/12', '#/key-accounts/pcp-cliente', 'warn'], ['Pedido 88231 com linha sem item', '#/comercial/pedidos/88231', 'warn'], ['Chamado 1291 na caixa de entrada', '#/comercial/entrada', '']],
-      somos: [['Cotarys 2254: 3 itens a liberar, expira 20/12', '#/comercial/orcamentos/59', 'warn'], ['Pedido 4501882391 chegou: orçado R$ 205,9 mil × pedido R$ 211,4 mil', '#/comercial/pedidos/4501882391', ''], ['Liberação parcial na caixa de entrada', '#/comercial/entrada', '']],
-      moderna: [['Cotação 400871: retorno até 19/12', '#/comercial/orcamentos/grupos/GRUPO-27', 'warn'], ['Cotação 1082 (Santillana) na caixa de entrada', '#/comercial/entrada', ''], ['Papel fornecido: falta 2,1 t na OP 55302', '#/key-accounts/papel', 'bad']],
-    }[id];
-    return head(`Visão da conta`, `${c.nome} · executivo responsável ${c.executivo} · ${c.modelo}`, `<a class="btn" href="#/key-accounts/contas/${id}">Cadastro da conta</a>`) + tabs +
-      note('<b>Uma página por Key Account.</b> Junta BP, forecast, faturado (Datasul), carteira, entregas e pendências da conta. Substitui os relatórios espalhados pelo Integrador e serve de base para a conversa semanal com o executivo.') +
-      `<div class="grid g4" style="margin-bottom:16px">${stat('BP do mês', mi(c.bpMes), 'dezembro de 2026')}${stat('Forecast do mês', mi(c.fcMes), `${Math.round(c.fcMes / c.bpMes * 100)}% do BP`)}${stat('Faturado no mês', mi(c.fatMes), `${Math.round(c.fatMes / c.fcMes * 100)}% do forecast · Datasul`)}${stat('Faturado no ano', mi(c.fatAno), `BP do ano ${mi(c.bpAno)}`)}</div>
-      <div class="grid g2"><div class="card"><h2>BP, forecast e faturado por mês</h2><p class="sub">últimos 6 meses · R$ mi</p><div class="legend"><span><i style="background:#d5d5d5"></i>BP</span><span><i style="background:var(--primary)"></i>Forecast</span><span><i style="background:#2e9e5b"></i>Faturado</span></div><div class="vbars">${bars}</div><div class="vlabels">${meses.map(m => `<span>${m}</span>`).join('')}</div></div>
-      <div class="card"><h2>Pendências da conta</h2><p class="sub">O que trava faturamento ou relacionamento</p>${table(['', 'Pendência'], pend.map(p => `<tr class="click" data-href="${p[1]}"><td style="width:30px">${p[2] ? `<span class="badge ${p[2]}">!</span>` : ''}</td><td>${p[0]}</td></tr>`))}</div></div>
-      <div class="grid g2"><div class="card"><h2>Carteira aberta</h2><p class="sub">por etapa</p><div class="hbars">${[['Sem preço', 0.42], ['Em validação', 2.52], ['Proposta enviada', 1.1], ['Executivo', 1.5], ['Confirmado a faturar', 3.4]].map(r => `<span>${r[0]}</span><div class="track"><i style="width:${r[1] / 3.4 * 100}%"></i></div><span class="num muted">R$ ${r[1].toLocaleString('pt-BR')} mi</span>`).join('')}</div></div>
-      <div class="card"><h2>Entregas da semana</h2><p class="sub">${id === 'arco' ? 'pelo PCP da Arco (foto de 14/12)' : 'pela entrega do item'}</p>${table(['SKU', 'Destino', 'Data', 'Status'], (id === 'arco' ? D.pcp.slice(0, 4) : [{ sku: id === 'somos' ? '2254.58' : 'Araribá 7º', cd: id === 'somos' ? 'CD Barueri' : 'CD Jundiaí', repl: '21/12', status: 'No prazo' }, { sku: id === 'somos' ? '2254.61' : 'Araribá 8º', cd: id === 'somos' ? 'CD Recife' : 'CD Jundiaí', repl: '23/12', status: 'No prazo' }]).map(r => `<tr><td>${r.sku}</td><td>${r.cd}</td><td>${r.repl}</td><td>${badge(r.status)}</td></tr>`))}</div></div>`;
+  function contaView(id, q) {
+    const c = D.contas[id]; const ano = q.get('ano') || '2026';
+    const realAno = sum(c.real) / 1000, bpAte = sum(c.bp) / 1000, metaAte = bpAte * (1 + c.metaPct / 100);
+    const cur = 11, mesBp = c.bp[cur], fat = c.real[cur], conf = c.fc[cur] - c.real[cur];
+    const tecMax = Math.max(...Object.values(c.tec)); const tecTot = sum(Object.values(c.tec));
+    const anos = ['2025', '2026', '2027'].map(a => `<a class="${a === ano ? 'on' : ''}" href="#/key-accounts/conta/${id}?ano=${a}">${a}</a>`).join('');
+    const motivoCols = ['#c0392b', '#e07b67', '#e0a43a', '#9aa3ad', '#7fb3e0'];
+    return head(c.nome, `Key account · executivo ${c.exec} · ${ano}`, `<div class="tabs" style="margin:0">${anos}</div>`, origin('painel de Key Account (visão da conta)')) +
+      kpis([kpi('Realizado', `R$ ${nf(realAno, 2)} mi`, ano), kpi('% do BP', `${nf(realAno / bpAte * 100, 1)}% <span class="okdot"></span>`, `BP até agora R$ ${nf(bpAte, 2)} mi`), kpi('% da meta', `${nf(realAno / metaAte * 100, 1)}% <span class="okdot"></span>`, `meta = BP + ${c.metaPct}%`), kpi('MC', '—', '<a href="#/key-accounts/cadastro?aba=margem">lance a margem no cadastro</a>'), kpi('LB', '—', '<a href="#/key-accounts/cadastro?aba=margem">lance a margem no cadastro</a>')]) +
+      `<div class="grid g3"><div class="card"><h2>Margem de contribuição por mês</h2><p class="sub" style="margin-top:8px">Sem margem lançada para esta conta. Cadastre receita, MC e LB por mês em <a href="#/key-accounts/cadastro?aba=margem">Cadastro da conta › Margem</a>.</p></div>
+        <div class="card"><h2>Peso da conta no faturamento</h2><div class="pbar"><i style="width:${c.peso}%">${nf(c.peso, 1)}%</i></div>
+          <div class="row" style="justify-content:space-between"><span><i class="dot" style="background:#13304f"></i><b>${c.nome}</b></span><span>R$ ${nf(realAno, 2)} mi <b style="font-size:20px">${nf(c.peso, 1)}%</b></span></div>
+          <div class="row muted" style="justify-content:space-between"><span><i class="dot" style="background:#d8dde3"></i>Demais clientes</span><span>R$ ${nf(c.empresa - realAno, 2)} mi · ${nf(100 - c.peso, 1)}%</span></div>
+          <div class="row" style="justify-content:space-between;border-top:1px solid var(--border);margin-top:10px;padding-top:8px"><span>Faturamento da empresa no período</span><b>R$ ${nf(c.empresa, 2)} mi</b></div></div>
+        <div class="card"><h2>Preço médio por página</h2><div class="row" style="justify-content:space-between;margin-top:10px"><b>${c.nome}</b><b>R$ ${nf(c.ppag, 4)}</b></div><div class="bar"><i style="width:${c.ppag / 0.07 * 100}%;background:#13304f"></i></div>
+          <div class="row muted" style="justify-content:space-between;margin-top:8px"><span>Média da empresa (sem Somos)</span><span>R$ ${nf(c.ppagMedia, 4)}</span></div><div class="bar"><i style="width:${c.ppagMedia / 0.07 * 100}%;background:#c9d1da"></i></div>
+          <p style="margin:10px 0 0;font-size:13px"><b class="${c.ppag < c.ppagMedia ? 'delta-down' : 'delta-up'}">${c.ppag < c.ppagMedia ? '' : '+'}${nf((c.ppag / c.ppagMedia - 1) * 100, 1)}%</b> ${c.ppag < c.ppagMedia ? 'abaixo' : 'acima'} da média da empresa</p></div></div>
+      <h3 class="sec">Participação no cliente</h3>
+      <div class="grid g2"><div class="card"><h2>Mercado, cliente e Log&amp;Print</h2><div class="row" style="gap:20px;align-items:center;margin-top:8px"><svg viewBox="0 0 150 150" width="150"><circle cx="75" cy="75" r="72" fill="#e6eef7" stroke="#c9d8ea"/><circle cx="75" cy="${142 - 14}" r="13" fill="#1d6fb8"/></svg>
+          <div><div><span class="sq" style="background:#e6eef7"></span><b class="blue">TAM</b> Mercado de impressão educacional<br><b style="font-size:17px">R$ 2,0 bi</b> <span class="muted">estimativa anual</span></div><div style="margin-top:8px"><span class="sq" style="background:#9cc0e6"></span><b class="blue">SAM</b> Compras de impressão do cliente<br><span class="muted">— cadastre no Cadastro da conta</span></div><div style="margin-top:8px"><span class="sq" style="background:#1d6fb8"></span><b class="blue">SOM</b> Log&amp;Print dentro do cliente<br><b style="font-size:20px">R$ ${nf(realAno, 2)} mi</b> <span class="muted">${nf(realAno / 2000 * 100, 1)}% do mercado</span></div></div></div></div>
+        <div class="card"><h2>Participação por tecnologia</h2>${Object.entries(c.tec).map(([t, v]) => `<div style="margin-top:10px"><div class="row" style="justify-content:space-between"><b>${t}</b><b>R$ ${nf(v, 2)} mi</b></div><div class="bar"><i style="width:${v / tecMax * 100}%"></i></div></div>`).join('')}
+          <div class="total-box"><span>Total no cliente <b class="blue">SOM</b></span><b>R$ ${nf(tecTot, 2)} mi</b></div></div></div>
+      <h3 class="sec">Ganhos e perdas</h3>
+      <div class="grid g2"><div class="card"><h2>Orçamentos decididos no ano</h2><div class="grid g2" style="margin-top:10px">${[['Ganhos', c.ganhos, '#1d6fb8'], ['Perdidos', c.perdas, '#c0392b']].map(([t, g, col]) => `<div class="wl" style="border-top-color:${col}"><div><span class="sq" style="background:${col}"></span>${t}</div><div class="big">${nf(g.pct, 1)}%</div><div class="rowk"><span>Valor</span><b>${g.valor}</b></div><div class="rowk"><span>Orçamentos</span><b>${g.qtd}</b></div><div class="rowk"><span>Ticket médio</span><b>${g.ticket}</b></div></div>`).join('')}</div></div>
+        <div class="card"><h2>Motivos de perda</h2><div class="stack">${c.motivos.map((m, i) => `<i style="width:${m[2]}%;background:${motivoCols[i]}">${m[2] > 12 ? nf(m[2], 1) + '%' : ''}</i>`).join('')}</div>${c.motivos.map((m, i) => `<div class="rowk"><span><span class="sq" style="background:${motivoCols[i]}"></span>${m[0]}</span><span class="muted">${m[1] >= 1 ? 'R$ ' + nf(m[1], 2) + ' mi' : 'R$ ' + nf(m[1] * 1000) + ' mil'} &nbsp; ${nf(m[2], 1)}%</span></div>`).join('')}</div></div>
+      <h3 class="sec">Contrato × pedido avulso</h3>
+      <div class="grid" style="grid-template-columns:2fr 1fr"><div class="card"><h2>Receita por mês: contrato e pedido avulso</h2>${bars(c.real)}<p class="sub">Ainda não há contrato cadastrado para esta conta. Em <a href="#/key-accounts/cadastro?aba=contrato">Cadastro da conta › Contrato × avulso</a>, lance quanto de cada mês é contrato; o resto vira pedido avulso.</p></div><div class="card"><h2>Origem da receita</h2><p class="sub">Depende do contrato cadastrado.</p></div></div>
+      <h3 class="sec">Realizado × BP × meta por mês</h3>
+      <div class="card"><h2>Realizado, BP e meta</h2>${barLine(c)}
+        <div class="month-box"><div class="sub mt0"><b>Dezembro 2026</b> · mês atual</div><div class="kv" style="grid-template-columns:repeat(5,1fr)">
+          <div><div class="k">BP do mês</div><div class="v">R$ ${nf(mesBp)} mil<small>meta R$ ${nf(mesBp * 1.05)} mil</small></div></div><div><div class="k">Já faturado</div><div class="v">R$ ${nf(fat)} mil</div></div><div><div class="k">+ Confirmado a faturar</div><div class="v">R$ ${nf(conf)} mil</div></div><div><div class="k">+ Forecast quente</div><div class="v">R$ 0 mil<small>morno R$ 0 mil · frio R$ 0 mil</small></div></div><div><div class="k">Fechamento provável</div><div class="v">${mesBp ? nf((fat + conf) / mesBp * 100, 1) + '%' : '—'}<small>do BP · R$ ${nf(fat + conf)} mil</small></div></div></div>
+          <p class="sub" style="margin:10px 0 0"><b>Forecast do mês:</b> nenhuma proposta lançada para este mês. Cadastre em <a href="#/key-accounts/cadastro?aba=forecast">Cadastro da conta › Forecast</a>.</p></div>
+        <details open><summary class="blue" style="cursor:pointer;margin:12px 0 6px">Tabela mês a mês (R$ mil)</summary>${table(['Mês', { t: 'BP', num: 1 }, { t: 'Meta', num: 1 }, { t: 'Forecast', num: 1 }, { t: 'Realizado', num: 1 }, { t: '% BP', num: 1 }, { t: '% Meta', num: 1 }], c.real.map((v, i) => `<tr class="${i === cur ? 'cur-row' : ''}"><td><b>${D.mesesLongos[i]}${i === cur ? ' · atual' : ''}</b></td><td class="num">${nf(c.bp[i])}</td><td class="num">${nf(c.bp[i] * 1.05)}</td><td class="num">${nf(c.fc[i])}</td><td class="num">${nf(v)}</td><td class="num">${c.bp[i] ? nf(v / c.bp[i] * 100, 1) + '%' : '—'}</td><td class="num">${c.bp[i] ? nf(v / c.bp[i] / 1.05 * 100, 1) + '%' : '—'}</td></tr>`))}</details></div>
+      <h3 class="sec">Do orçado ao faturado</h3>
+      <div class="grid g3 flow"><div class="fcol" style="border-top-color:#9aa3ad"><div class="fh">ORÇADO <span class="badge gray">0</span></div><div class="fcard"><div class="k">Em aberto (forecast lançado)</div><div class="v">R$ 0 mil</div><div class="sm">Valor médio — · 0 propostas</div></div><div class="fcard muted-bg"><div class="k">Orçado em ${ano} (base histórica)</div><div class="v">${c.orcadoAno}</div><div class="sm">${c.orcadoQtd} orçamentos · médio ${c.orcadoMedio}</div></div></div>
+        <div class="fcol" style="border-top-color:#1d6fb8"><div class="fh">CONFIRMADO <span class="badge gray">${c.confirmado.length}</span></div>${c.confirmado.map(x => `<div class="fcard ${x[2] ? 'hl' : ''}"><div class="k">${x[0]} ${x[2] ? '<span class="badge right">mês atual</span>' : ''}</div><div class="v">${x[1]}</div></div>`).join('')}</div>
+        <div class="fcol" style="border-top-color:#2e9e5b"><div class="fh">FATURADO</div><div class="fcard"><div class="k">Faturado em ${ano}</div><div class="v">R$ ${nf(realAno, 2)} mi</div><div class="sm">Forma de pagamento: <b>${c.pagamento} dias</b> após o fim do mês</div></div><div class="fcard" style="border-left:3px solid #2e9e5b"><div class="k">Já recebemos (previsto pelo prazo)</div><div class="v">${c.recebido}</div></div><div class="fcard"><div class="k">A receber</div><div class="v">${c.receber}</div>${c.receberMes.map(r => `<div class="rowk"><span>${r[0]}</span><b class="blue">${r[1]}</b></div>`).join('')}</div></div></div>
+      <p class="muted" style="margin-top:14px">Fontes: faturado do Datasul e orçamentos do LogHub. Margem, forecast quente/morno, contrato e mercado vêm do Cadastro da conta.</p>`;
   }
 
-  function contas() {
-    return head('Contas Key Account', 'Cadastro único de cada conta: empresas, CNPJs, código Datasul, destinos e ciclos.', '<button class="btn primary" data-act="toast" data-msg="Protótipo: cadastro de nova conta">Nova conta</button>') +
-      note('<b>Substitui o agrupamento fixo no código</b> (Finance/CustomerGroups.cs) e as listas separadas de cada rotina do Integrador. Forecast, carteira, NF do Datasul e permissões leem este cadastro.') +
-      `<div class="card">${table(['Conta', 'Executivo', 'Empresas', 'Destinos', 'Modelo de preço', { t: 'BP do ano', num: 1 }], D.contas.map(c => `<tr class="click" data-href="#/key-accounts/contas/${c.id}"><td>${chip(c.id)}</td><td>${c.executivo}</td><td>${c.empresas.length}</td><td>${c.destinos.length}</td><td class="sm">${c.modelo}</td><td class="num">${mi(c.bpAno)}</td></tr>`))}</div>`;
+  function carteira() {
+    const C = D.carteira;
+    const best = (r) => { const vals = [r[1], r[2], r[3]]; const nums = vals.map(v => parseFloat(v.replace(/[^\d,]/g, '').replace(',', '.')) || 0); const i = r[4] === 0 ? -1 : nums.indexOf(Math.max(...nums)); return vals.map((v, j) => j === i ? `<b>${v}</b>` : v); };
+    return head('Carteira', 'Arco, Somos e Moderna lado a lado. Chamados, cotações, propostas e a produção principal contam como demanda: o cliente pede preço ou prazo e vira ganho ou perdido.', '', origin('Key Accounts › Carteira')) +
+      `<div class="toolbar"><button class="btn">Chegada ▾</button><button class="btn">${ic('calendar')} Período</button><button class="btn">Todas as tecnologias ▾</button><span class="chip arco">Arco</span><span class="chip somos">Somos</span><span class="chip moderna">Moderna</span><span class="right muted">Etapa comum: <b class="blue">Conosco</b> · <b style="color:var(--warn)">Com o cliente</b> · <b style="color:var(--good)">Ganho</b> · <b style="color:var(--bad)">Perdido</b></span></div>
+      <div class="grid g3" style="margin-bottom:16px">${C.resumo.map(r => `<div class="card acc acc-${r.id}"><h2>${D.contas[r.id].nome}</h2><div class="rowk"><span>Faturado no ano até dez/2026</span><b>${r.fat} <span class="badge ${r.id === 'moderna' ? 'warn' : 'good'}">${r.pctBp}</span></b></div><div class="rowk"><span>BP anual 2026</span><b>${r.bp}</b></div><div class="rowk"><span>Share do BP · do faturado</span><b>${r.share}</b></div><div class="rowk"><span>Demandas no recorte · conversão</span><b>${r.dem}</b></div></div>`).join('')}</div>
+      <div class="grid g2"><div class="card"><h2>Share do BP 2026 — por cliente</h2>${donut(C.shareBp, 'R$ 95,1 mi', 'BP 2026')}</div><div class="card"><h2>Share do faturado 2026 (YTD) — por cliente</h2>${donut(C.shareFat, 'R$ 127,9 mi', 'YTD 2026')}</div></div>
+      <div class="card"><h2>Quadro comparativo</h2><p class="sub">Cada linha é uma pergunta; a melhor conta da linha fica em negrito. Clique no número para ver as demandas.</p>${table(['Indicador', 'Arco · chamados e ciclos', 'Somos · cotações e LP', 'Moderna · cotações e LP'], C.quadro.map(r => { const b = best(r); return `<tr><td>${r[0]}</td><td>${b[0]}</td><td>${b[1]}</td><td>${b[2]}</td></tr>`; }))}</div>
+      <div class="card"><h2>Por que perdemos</h2><p class="sub">Valor perdido por motivo e quantos. Na Arco entram também os SKUs cancelados dos ciclos da produção principal.</p>${table(['Motivo', 'Arco', 'Somos', 'Moderna'], C.motivos.map(r => `<tr${r[0] === 'Total perdido' ? ' style="font-weight:600"' : ''}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`))}</div>
+      <div class="card"><h2>Produção principal da Arco: cada ciclo é uma demanda</h2><p class="sub">O V1 congelado (BID à parte, SKUs antecipados) é um pedido próprio, separado do V1. Pedido = o que vale hoje + o que foi cancelado.</p>${table(['Ciclo', 'Como nasceu', { t: 'Pedido', num: 1 }, { t: 'Vale hoje', num: 1 }, { t: 'Faturado', num: 1 }, { t: 'Perdido', num: 1 }], C.ciclos.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="num">${r[2]}</td><td class="num">${r[3]}</td><td class="num">${r[4]}</td><td class="num">${r[5]}</td></tr>`))}</div>
+      <div class="card"><div class="card-head"><div><h2>Todas as demandas</h2><p class="sub mt0">770 demandas · R$ 139.649.190,51</p></div><div class="actions"><button class="btn">Colunas</button><button class="btn">Exportar lista</button></div></div>${table(['Conta', 'Origem', 'Número', 'Assunto', 'Etapa', 'Chegada', { t: 'Valor', num: 1 }], C.demandas.map(r => `<tr><td>${chip(r[0])}</td><td>${r[1]}</td><td><a class="id" href="${r[1] === 'Cotação' ? '#/comercial/orcamentos' : '#/key-accounts/validacoes?aba=chamados'}">${r[2]}</a></td><td>${r[3]}</td><td>${badge(r[4])}</td><td>${r[5]}</td><td class="num">${r[6]}</td></tr>`))}<p class="muted" style="margin-top:8px">1–12 de 770</p></div>`;
   }
 
-  function contaDet(id) {
-    const c = conta(id);
-    return crumbs([['Contas Key Account', '#/key-accounts/contas'], [c.nome]]) + head(`${c.nome}`, `Executivo responsável ${c.executivo} · segmento ${c.segmento}`, '<button class="btn">Juntar duplicada</button><button class="btn primary">Adicionar empresa</button>') +
-      `<div class="card"><h2>Empresas e CNPJs</h2><p class="sub">Vindas do cadastro de clientes (Metrics); o código Datasul liga a NF à conta</p>${table(['Empresa', 'CNPJ', 'Código Datasul', 'Papel'], c.empresas.map(e => `<tr><td>${e.nome}</td><td>${e.cnpj}</td><td>${e.cod}</td><td>${e.papel}</td></tr>`))}</div>
-      <div class="grid g2"><div class="card"><h2>Destinos</h2><p class="sub">CDs, acabadoras e gráficas parceiras</p>${table(['Destino', 'Tipo', 'CNPJ', 'Código'], c.destinos.map(d => `<tr><td>${d.nome}</td><td>${d.tipo}</td><td class="sm">${d.cnpj}</td><td class="sm">${d.cod}</td></tr>`))}</div>
-      <div class="card"><h2>${c.ciclos.length ? 'Ciclos' : 'Apelidos'}</h2><p class="sub">${c.ciclos.length ? 'Regra do congelado e previsão do BID' : 'Grafias que aparecem nos arquivos do cliente'}</p>${c.ciclos.length ? table(['Ciclo', 'Status', 'Congelado', { t: 'BID', num: 1 }], c.ciclos.map(x => `<tr><td>${x.nome}</td><td>${x.status}</td><td>${x.congelado}</td><td class="num">${x.bid}</td></tr>`)) : `<div class="row">${c.apelidos.map(a => `<span class="chip">${a}</span>`).join('')}</div>`}</div></div>`;
+  function validacoes(q) {
+    const aba = q.get('aba') || 'principal';
+    const tg = `<div class="seg"><a class="${aba === 'principal' ? 'on' : ''}" href="#/key-accounts/validacoes">Produção principal</a><a class="${aba === 'chamados' ? 'on' : ''}" href="#/key-accounts/validacoes?aba=chamados">Chamados</a></div>`;
+    const rows = aba === 'principal' ? D.validacoes.map(r => `<tr><td><b>${r[0]}</b><div class="sm">${r[1]}</div></td><td>${r[2]}</td><td class="num">${r[3]}</td><td>${badge(r[4])}</td><td>${r[5]}</td><td class="num">${r[6]}</td><td class="num">${r[7]}</td><td class="sm">${r[8]}</td><td>${r[9]}</td></tr>`) :
+      [['Chamado 3222', 'SAS · avaliação', 'Direto', 'R$ 0,00', 'Aguardando preço', 'Orçamentos', '1d', '1/5', 'falta a calculadora', '—'], ['Chamado 3221', 'SPE · reentrada', 'Direto', 'R$ 100.000,00', 'Aguardando a Arco', 'Key Account', '2d', '2/5', 'lote enviado em 15/12', '—'], ['Chamado 3194', 'SAE · reentrada', 'Direto', 'R$ 200.993,70', 'OC emitida', 'Produção', '1d', '3/5', '—', '4500056605, 4500056606']]
+        .map(r => `<tr><td><b>${r[0]}</b><div class="sm">${r[1]}</div></td><td>${r[2]}</td><td class="num">${r[3]}</td><td>${badge(r[4], r[4] === 'OC emitida' ? '' : 'warn')}</td><td>${r[5]}</td><td class="num">${r[6]}</td><td class="num">${r[7]}</td><td class="sm">${r[8]}</td><td>${r[9]}</td></tr>`);
+    return head('Validações', 'Todos os ciclos · 160 lotes · R$ 33.408.488,14. O lote é a validação: marca + série na produção principal, o chamado inteiro no chamado.', `${tg}<button class="btn primary" data-act="lote">+ Novo lote</button>`, origin('Key Accounts › Validações')) +
+      kpis([kpi('Aguardando a Arco', 'R$ 0,00', '0 lotes', 'c-warn'), kpi('Aguardando OC', 'R$ 0,00', '0 lotes · preço fechado, nenhum SKU em OC', 'c-warn'), kpi('Pedido emitido', 'R$ 7.502.664,18', '43 lotes · sem nota há até 142 dias', 'c-blue'), kpi('Faturado', 'R$ 25.905.823,96', '117 lotes com nota cobrindo o valor', 'c-good')]) +
+      `<div class="toolbar"><button class="btn">Todos os ciclos ▾</button><button class="btn">Todos os status ▾</button><button class="btn">Direto e triangulação ▾</button><div class="input grow search">${ic('search')}<span>Marca, série, OC ou ID da Arco</span></div><span class="muted">160 de 160 lotes</span>${segm(['Lista', 'Por e-mail'], 'Lista')}<button class="btn">Exportar</button><button class="btn">Colunas</button></div>
+      <div class="card" style="padding:0">${table(['Lote', 'Fluxo', { t: 'Valor', num: 1 }, 'Etapa', 'Responsável', { t: 'Parado', num: 1 }, { t: 'Marcos', num: 1 }, 'Pendência', 'OCs'], rows)}</div>`;
   }
 
-  function validacao() {
-    return head('Validação de preço', 'Lotes de preço enviados à Arco: enviado, em correção, validado.', '<button class="btn primary" data-act="toast" data-msg="Protótipo: lote montado a partir dos SKUs com preço em prévia">Montar lote</button>') +
-      note('<b>Estado do preço visto por lote.</b> Lote = ciclo + marca + série na produção principal, ou o chamado inteiro. O aviso começa 7 dias úteis antes da coleta. A resposta do time de custos da Arco chega pela caixa de entrada.') +
-      `<div class="card">${table(['Lote', 'Ciclo', 'Marca', 'Série', { t: 'SKUs', num: 1 }, { t: 'Valor', num: 1 }, 'Enviado', 'Coleta', 'Status'], D.lotes.map(l => `<tr class="click ${l.du <= 7 && l.status !== 'Validado' ? 'bad-row' : ''}" data-href="#/key-accounts/validacao/${l.id}"><td><a class="id">${l.id}</a></td><td>${l.ciclo}</td><td>${l.marca}</td><td>${l.serie}</td><td class="num">${l.skus}</td><td class="num">${l.valor}</td><td>${l.enviado}</td><td>${l.coleta}<div class="sm">${l.du} dias úteis</div></td><td>${badge(l.status)}</td></tr>`))}</div>`;
+  function pedidos(q) {
+    const aba = q.get('aba') || 'ocs';
+    const tg = `<div class="seg"><a class="${aba === 'ocs' ? 'on' : ''}" href="#/key-accounts/pedidos">OCs</a><a class="${aba === 'sol' ? 'on' : ''}" href="#/key-accounts/pedidos?aba=sol">Solicitações</a></div>`;
+    const rows = D.pedidos.map(r => `<tr><td>›</td><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td class="num">${r[5]}</td><td>${badge(r[6])}</td><td class="num">${r[7]}</td><td style="min-width:120px"><div class="bar" style="margin-top:0"><i style="width:${r[8]}%;background:${r[8] === 100 ? '#1e6b3a' : '#9cb7cf'}"></i></div><div class="sm">${r[8]}% faturado</div></td></tr>`);
+    return head('Pedidos', 'OCs do cliente, linha a linha. O faturado vem das notas do Datasul, ligadas pela linha do pedido.', tg, origin('Key Accounts › Pedidos')) +
+      note('Única mudança: o faturado deixa de vir dos XMLs lidos no Gmail e passa a vir do Datasul, com o pedido do cliente e a linha em cada item da nota. O PDF ou a planilha do pedido continua entrando por <a href="#/key-accounts/entradas">Entradas</a>.') +
+      kpis([kpi('Valor em OC', 'R$ 37.080.321,75', '122 OCs', 'c-blue'), kpi('Faturado', 'R$ 37.601.023,02', 'notas do Datasul ligadas às OCs', 'c-good'), kpi('A faturar', 'R$ 0,00', 'valor em OC menos o faturado'), kpi('OCs em aberto', '24', '3 sem nota · 21 em parte')]) +
+      `<div class="toolbar"><button class="btn">Todas as situações ▾</button><button class="btn">Todos os CDs ▾</button><div class="input grow search">${ic('search')}<span>Número da OC ou código do SKU</span></div><button class="btn">Exportar</button><button class="btn">Colunas</button></div>
+      <div class="card" style="padding:0">${table(['', 'OC', 'Emissão', 'Demanda', 'Marca', 'CD', { t: 'Linhas', num: 1 }, 'Situação', { t: 'Valor', num: 1 }, 'Faturamento'], rows)}</div>`;
   }
 
-  function lote(id) {
-    const l = D.lotes.find(x => x.id === id) || D.lotes[0];
-    return crumbs([['Validação de preço', '#/key-accounts/validacao'], [l.id]]) + head(`Lote ${l.id} ${badge(l.status)}`, `${l.ciclo} · ${l.marca} · ${l.serie} · coleta ${l.coleta}`, `<button class="btn">Baixar planilha do lote</button><button class="btn primary" data-act="toast" data-msg="Lote enviado: e-mail aberto no Gmail de quem clicou">${l.status === 'Não enviado' ? 'Enviar para validação' : 'Reenviar'}</button>`) +
-      (l.du <= 7 && l.status !== 'Validado' ? `<div class="alert bad">Faltam ${l.du} dias úteis para a coleta e o lote ainda não foi validado.</div>` : '') +
-      `<div class="card">${table(['SKU', 'Título', { t: 'Tiragem', num: 1 }, 'Versão', { t: 'Unitário', num: 1 }, 'Estado'], [
-        `<tr><td>7718203</td><td>Matemática 6º · vol. 1</td><td class="num">18.400</td><td>v4</td><td class="num">R$ 7,13</td><td>${badge('Validado')}</td></tr>`,
-        `<tr class="click" data-href="#/comercial/orcamentos/61"><td>7718204</td><td>Matemática 6º · vol. 2</td><td class="num">18.400</td><td>v4</td><td class="num">R$ 7,04</td><td>${badge('Em validação')}</td></tr>`,
-        `<tr><td>7718209</td><td>Caderno de atividades 6º</td><td class="num">36.800</td><td>v4</td><td class="num">R$ 2,10</td><td>${badge('Validado')}</td></tr>`])}<p class="muted" style="margin-top:10px">Mostrando 3 de ${l.skus} SKUs.</p></div>`;
+  function previsao() {
+    return head('Previsão de faturamento', 'PCP V1 2027 — foto de 17/12/2026. Valor de cada linha do PCP = tiragem × preço vigente do SKU, menos o que já tem nota.', `<button class="btn primary" data-act="pcp">${ic('upload')} Importar PCP (CSV ou XLSX)</button>`, origin('Key Accounts › Previsão')) +
+      `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><h3 class="sec" style="margin:0">Previsto para dezembro de 2026</h3><p class="sub mt0">PCP (produção principal) + chamados formalizados com coleta no mês; e o que ainda pode entrar.</p></div><button class="btn">${ic('calendar')} dezembro de 2026</button></div>` +
+      kpis([kpi('Previsto no mês', 'R$ 369.269,70', 'PCP + chamados formalizados, a faturar', 'c-blue'), kpi('PCP', 'R$ 0,00', 'R$ 0,00 do mês + R$ 0,00 vencido'), kpi('Chamados formalizados', 'R$ 369.269,70', '3 chamados com saldo no mês'), kpi('Pode entrar', 'R$ 0,00', '0 chamados pendentes de formalizar', 'c-warn'), kpi('Já faturado', 'R$ 372.106,50', 'PCP R$ 0,00 · chamados R$ 372.106,50', 'c-good')]) +
+      `<div class="grid g2"><div class="card"><div class="card-head"><div><h2>Chamados formalizados no mês <span class="muted" style="font-weight:400;font-size:12px">saldo a faturar; coleta prevista vigente</span></h2></div><b class="right">R$ 369.269,70</b></div>${table(['Chamado', 'Coleta', { t: 'Valor', num: 1 }], [['3206', 'SAS · Digital', '18/12/2026', 'R$ 34.215,00'], ['3194', 'SAE · Reentrada · Digital', '21/12/2026', 'R$ 200.993,70'], ['3169', 'SPE · Reentrada · Digital', '23/12/2026', 'R$ 134.061,00']].map(r => `<tr><td><a class="blue" href="#/key-accounts/validacoes?aba=chamados">${r[0]}</a> <span class="sm">${r[1]}</span></td><td>${r[2]}</td><td class="num">${r[3]}</td></tr>`))}</div>
+        <div class="card"><div class="card-head"><h2>Pendentes de formalizar <span class="muted" style="font-weight:400;font-size:12px">podem entrar no mês</span></h2><b class="right">R$ 0,00</b></div><p class="sub">Nenhum chamado pendente com data neste mês.</p></div></div>
+      <h3 class="sec">Produção principal (PCP)</h3><div class="toolbar"><button class="btn">V1 2027 ▾</button><button class="btn">Foto de 17/12/2026 ▾</button>${segm(['Final Real / re-plan', 'Baseline (AT)'], 'Final Real / re-plan')}</div>` +
+      kpis([kpi('A faturar até o fim de dez', 'R$ 0,00', 'R$ 0,00 do mês + R$ 0,00 vencido', 'c-blue'), kpi('Vencido', 'R$ 0,00', 'data já passou e ainda não tem nota', 'c-bad'), kpi('Faturado', 'R$ 26.838.395,73', 'de R$ 27.304.666,29 no PCP (98%)', 'c-good'), kpi('Saldo do PCP', 'R$ 0,00', 'todas as linhas com data · R$ 466.270,55 baixado com NF')]);
   }
 
-  function pcpCliente(q) {
-    const rows = D.pcp.map(r => `<tr class="${/Atrasou/.test(r.status) ? 'bad-row' : ''}"><td>${r.sku}<div class="sm">${r.titulo}</div></td><td>${r.kit}</td><td>${r.cd}</td><td>${r.base}</td><td>${r.repl}${r.repl !== r.ant ? `<div class="sm delta-down">era ${r.ant} na foto anterior</div>` : ''}</td><td>${r.real}</td><td>${badge(r.status)}</td><td class="num">${r.valor}</td></tr>`);
-    return head('PCP da Arco', 'Compromisso de entrega com a Arco por SKU × kit × CD. A planilha é da Arco; o LogHub lê, guarda a foto e calcula a previsão.', '<button class="btn primary" data-act="importar-pcp">Subir planilha da semana</button>') +
-      note('<b>Leitor primeiro, geração depois.</b> O LogHub acha as colunas pelo nome e para quando um nome casa com zero ou mais de uma coluna (a Arco já mandou a planilha com uma aba só). A baseline travada fica separada da replanejada e da real. Depois, o LogHub passa a gerar a planilha a partir do PCP interno.') +
-      `<div class="toolbar"><select class="input"><option>Foto de 14/12/2026 (atual)</option><option>Foto de 07/12/2026</option><option>Foto de 30/11/2026</option></select><span class="muted">comparando com a foto de 07/12 · 2 SKUs escorregaram</span></div>
-      <div class="grid g4" style="margin-bottom:16px">${stat('Previsão dez', 'R$ 2,67 mi', 'tiragem × preço vigente, abatido o faturado')}${stat('Previsão jan', 'R$ 3,84 mi', 'produção principal V3')}${stat('Escorregou na semana', 'R$ 247 mil', 'saiu de dez para jan')}${stat('Contra a baseline', '2 atrasados', 'SLA com a Arco')}</div>
-      <div class="card"><h2>SKUs da foto</h2><p class="sub">Mostrando 6 de 214 linhas</p>${table(['SKU', 'Kit', 'CD', 'Baseline', 'Replanejada', 'Real', 'Status', { t: 'Valor', num: 1 }], rows)}</div>`;
+  function financeiroKA() {
+    return head('Financeiro', 'Notas fiscais emitidas, lidas do Datasul, com o desconto de papel ARCO e a baixa de pagamento. Vencimento já considera carta de correção.', '<button class="btn">Exportar</button>', origin('Key Accounts › Financeiro')) +
+      note('Mesma tela; muda a fonte: as notas vêm do Datasul em vez do XML. O desconto de papel ARCO continua calculado aqui, nota a nota.') +
+      kpis([kpi('Faturado', 'R$ 60.125.565,37', '2470 notas'), kpi('Desconto de papel ARCO', 'R$ 9.893.602,68', '235 notas com desconto', 'c-warn'), kpi('Valor líquido', 'R$ 50.231.962,69', 'valor da NF − papel ARCO'), kpi('Recebido (baixado)', 'R$ 0,00', '0 notas baixadas', 'c-good'), kpi('Em aberto', 'R$ 50.231.962,69', '2470 notas · líquido a receber'), kpi('Vencido sem baixa', 'R$ 43.620.268,76', 'a vencer R$ 11.439.252,84', 'c-bad')]) +
+      `<div class="toolbar"><button class="btn">${ic('calendar')} Emissão</button><button class="btn">${ic('calendar')} Vencimento</button><button class="btn">Todos os destinatários ▾</button><div class="input grow search">${ic('search')}<span>NF, pedido, OP, SKU, CNPJ ou razão social</span></div></div>
+      <div class="toolbar"><button class="btn">Com desconto de papel</button>${segm(['Todas', 'Em aberto', 'Baixadas'], 'Todas')}<label class="btn"><input type="checkbox"> Só canceladas</label><button class="btn">Colunas</button><button class="btn">Indicadores</button></div>
+      <div class="card" style="padding:0">${table(['NF', 'Pedido de venda', 'Emissão', 'Vencimento', 'Destinatário', 'Marca', { t: 'Valor da NF', num: 1 }, { t: 'Papel ARCO', num: 1 }, { t: 'Valor líquido', num: 1 }], D.notas.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>Cia. Brasileira de Educação<div class="sm">${r[4]}</div></td><td>${r[5]}</td><td class="num">${r[6]}</td><td class="num" style="color:var(--warn)">${r[7]}</td><td class="num">${r[8]}</td></tr>`))}</div>`;
   }
 
-  function saida() {
-    return head('Mapa de saída', 'Cargas do app de expedição da Arco, com as NFs do Datasul e a chegada no CD.', '<button class="btn primary" data-act="toast" data-msg="CSV lido: 18 cargas = 18 gravadas">Subir CSV de expedição</button>') +
-      note('Dado do cliente que o LogHub precisa ler. Uma carga leva várias NFs; o mapa mostra o que saiu sem nota e o que chegou e foi conferido no CD. As travas de acabadora repartem o faturamento nos meses das parcelas.') +
-      `<div class="card">${table(['Carga', 'Saída', 'Destino', 'NFs (Datasul)', { t: 'Volumes', num: 1 }, 'Chegada no CD', 'Status'], [
-        `<tr><td>C-55821</td><td>12/12/2026</td><td>CD Cajamar</td><td>112.880, 112.881, 112.884</td><td class="num">1.240</td><td>14/12 · conferida</td><td>${badge('Entregue')}</td></tr>`,
-        `<tr><td>C-55840</td><td>15/12/2026</td><td>CD Fortaleza</td><td>112.951</td><td class="num">610</td><td>em trânsito</td><td>${badge('Aberto')}</td></tr>`,
-        `<tr class="bad-row"><td>C-55851</td><td>16/12/2026</td><td>Embalarte</td><td><span class="badge bad">saiu sem nota</span></td><td class="num">320</td><td>—</td><td>${badge('Conferir')}</td></tr>`])}</div>
-      <div class="card"><h2>Travas de acabadora</h2>${table(['Acabadora', 'SKUs', 'Parcelas', 'Faturamento'], [`<tr><td>Embalarte</td><td>7717001, 7717002</td><td>3 × (dez, jan, fev)</td><td>R$ 63,9 mil por mês</td></tr>`, `<tr><td>Felk</td><td>7716510</td><td>2 × (jan, fev)</td><td>R$ 41,2 mil por mês</td></tr>`])}</div>`;
+  function expedicao() {
+    return head('Expedição', 'Mapas de saída do app de expedição da Arco. Última importação: 17/12/2026, 10:00.', `<button class="btn primary" data-act="mapa">${ic('upload')} Importar consolidado (CSV)</button>`, origin('Key Accounts › Expedição')) +
+      kpis([kpi('Em mapa sem nota', 'R$ 377.753,65', '3 mapas · estimado pelo preço do SKU', 'c-bad'), kpi('Aguardando coleta', '26', 'mapas'), kpi('Em trânsito', '38', 'coletados, sem chegada confirmada', 'c-blue'), kpi('Entregues', '135', '12 NFs dos mapas ainda sem nota do Datasul', 'c-good')]) +
+      `<div class="alert bad">⚠ <b>8</b> mapas têm NF cancelada. Todas já com a NF que substituiu ligada: o mapa aparece também nela, no Financeiro.</div>
+      <div class="toolbar"><button class="btn">${ic('calendar')} Saída</button><button class="btn">Todas as situações ▾</button><button class="btn">Todos os destinos ▾</button><button class="btn">⚠ Só sem nota</button><div class="input grow search">${ic('search')}<span>Mapa, NF, OC ou SKU</span></div><button class="btn">Exportar</button></div>
+      <div class="card" style="padding:0">${table(['', 'Mapa', 'Saída', 'Marca', 'Destino', 'Situação', 'Previsão · chegada', 'Recebido por', { t: 'Unidades', num: 1 }], D.mapas.map(r => `<tr><td>›</td><td><b>${r[0]}-LOGPRINT</b>${r[1] ? '<div><span class="badge warn">reentrada</span></div>' : ''}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${badge(r[5])}</td><td class="sm">${r[6]}</td><td>${r[7]}</td><td class="num">${r[8]}<div class="sm">${r[9]}</div></td></tr>`))}</div>`;
   }
 
-  function kits() {
-    return head('Kits', 'Kit → componente → quantidade. A NF no código do kit baixa o saldo dos componentes.', '<button class="btn primary" data-act="toast" data-msg="Árvore importada da SPG/PPG: 42 kits">Importar da SPG/PPG</button>') +
-      note('<b>Regras:</b> kit sem preço próprio vale a soma dos componentes; NF de 100 kits K (2 A + 1 B) baixa 200 A e 100 B. Tecnologia e papel do kit vêm dos componentes. Na Somos, kit com preço simbólico e elementos sem físico.') +
-      D.kits.map(k => `<div class="card"><div class="card-head"><div><h2>${k.cod} · ${k.nome} ${chip(k.conta)}</h2><p class="sub mt0">Preço: ${k.preco} · faturado ${k.faturado} · saldo ${k.saldo}</p></div></div>${table(['Componente', 'Título', { t: 'Qtd no kit', num: 1 }, { t: 'Unitário', num: 1 }], k.comps.map(c => `<tr><td>${c[0]}</td><td>${c[1]}</td><td class="num">${c[2]}</td><td class="num">${c[3]}</td></tr>`))}</div>`).join('');
+  function triangulacao() {
+    return head('Triangulação de papel', 'SKUs das gráficas parceiras com papel ARCO TRIANG: a Arco paga a Log cheio; a Log paga a gráfica sem o papel que fornece.', '<button class="btn">Saldo de papel · 15/10/2026</button>', origin('Key Accounts › Triangulação')) +
+      kpis([kpi('Aguardando OP', '0', '<span class="badge gray">aguarda OP</span>'), kpi('Aguardando pedido à gráfica', '0', '<span class="badge">aguarda pedido</span>'), kpi('Aguardando OC da Arco', '0', '<span class="badge warn">aguarda OC Arco</span>'), kpi('Aguardando faturamento', '0', '<span class="badge">aguarda NF</span>'), kpi('Faturado', '7', '<span class="badge good">faturado</span>')]) +
+      `<p style="margin:0 0 14px;color:#555">Cheio (OC da Arco à Log): <b>R$ 2.181.025,00</b> &nbsp;&nbsp; Pedidos às gráficas: <b>R$ 2.167.242,00</b> &nbsp;&nbsp; Papel ARCO TRIANG (desconto na NF): <b>R$ 13.783,00</b></p>
+      <div class="toolbar"><button class="btn">Todas as gráficas ▾</button><button class="btn">Todos os envios ▾</button><div class="input grow search">${ic('search')}<span>SKU, OP, pedido ou OC</span></div><button class="btn">Exportar</button><button class="btn">Colunas</button></div>
+      <div class="card" style="padding:0">${table(['SKU', 'Gráfica', { t: 'Tiragem', num: 1 }, { t: 'Papel triang', num: 1 }, { t: 'Preço gráfica', num: 1 }, { t: 'Pedido à gráfica', num: 1 }, 'Papel triangulado', 'Item · OP'], D.triang.map(r => `<tr><td><b>${r[0]}</b><div class="sm">${r[1]}</div></td><td>${r[2]}<div class="sm">${r[3]}</div></td><td class="num">${r[4]}</td><td class="num muted">${r[5]}</td><td class="num">${r[6]}</td><td class="num">${r[7]}</td><td class="sm">${r[8]}</td><td>${r[9]}</td></tr>`))}</div>`;
   }
 
-  function papel() {
-    return head('Papel do cliente', 'Papel fornecido pelo cliente e papel em terceiros: recebido × consumido, com sobra e falta.', '<button class="btn primary" data-act="toast" data-msg="Protótipo: recebimento registrado">Registrar recebimento</button>') +
-      `<div class="tabs"><a class="on">Fornecido · Moderna</a><a>Em terceiros · triangulação Arco</a></div>
-      <div class="card">${table(['Cotação / OP', 'Papel', { t: 'Recebido (t)', num: 1 }, { t: 'Consumido (t)', num: 1 }, { t: 'Saldo (t)', num: 1 }, 'Situação'], [
-        `<tr><td>400871 · OP 55300</td><td>Offset 75 g · 66 × 96</td><td class="num">18,0</td><td class="num">16,4</td><td class="num">1,6</td><td>${badge('Validado').replace('Validado', 'Sobra fica conosco')}</td></tr>`,
-        `<tr class="bad-row"><td>400871 · OP 55302</td><td>Offset 75 g · 66 × 96</td><td class="num">9,0</td><td class="num">11,1</td><td class="num">−2,1</td><td><span class="badge bad">Falta: completamos</span></td></tr>`,
-        `<tr><td>1076 · OP 55188</td><td>LWC 60 g · bobina</td><td class="num">24,0</td><td class="num">24,0</td><td class="num">0,0</td><td>${badge('Faturado').replace('Faturado', 'Fechado')}</td></tr>`])}
-      <p class="muted" style="margin-top:10px">Papel fornecido não gera desconto na NF.</p></div>`;
+  function emails(q) {
+    const aba = q.get('aba') || 'conf';
+    const pend = D.emails.filter((e, i) => !S.emails[i]);
+    const list = aba === 'conf' ? (pend.length ? D.emails.map((e, i) => S.emails[i] ? '' : `<div class="card mail-item"><div class="row"><b>${esc(e.assunto)}</b><span class="badge warn">${e.tipo}</span><span class="right muted">${e.de} · ${e.quando}</span></div><p style="margin:8px 0 12px">${esc(e.pede)}</p><div class="row"><button class="btn primary" data-act="mail-ok" data-i="${i}">Confirmar</button><button class="btn" data-act="mail-no" data-i="${i}">Recusar</button><button class="btn ghost">Ver e-mail</button></div></div>`).join('') : `<div class="card muted">${ic('inbox')} Nada esperando confirmação.</div>`) :
+      `<div class="card" style="padding:0">${table(['Quando', 'E-mail', 'O que o sistema fez'], [['17/12, 08:12', 'Retorno do prazo · Chamado 3221', 'Gravou a data respondida (22/01/2027)'], ['16/12, 15:40', 'Formalização · Chamado 3194', 'Gravou as datas marco e o valor R$ 200.993,70'], ['16/12, 09:55', 'Abertura · Chamado 3222', 'Abriu o chamado com marca SAS e coleta 07/01/2027']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`))}</div>`;
+    return head('E-mails', 'O sistema lê, de hora em hora junto com as NFs, os e-mails de chamados (abertura, consulta do PCP, retorno do prazo, formalização) e da validação de custos da Log&amp;Print. O que é inequívoco já entra sozinho; aqui ficam os que pedem sua confirmação — cancelamento, declínio, lote validado, marca não reconhecida — e o histórico do que foi feito.', '', origin('Key Accounts › E-mails')) +
+      `<p class="muted" style="margin:-8px 0 14px">Lendo os e-mails recebidos desde 06/10, 11:11 · 788 e-mails lidos · 18 aplicados nos últimos 7 dias</p>
+      <div class="ul-tabs"><a class="${aba === 'conf' ? 'on' : ''}" href="#/key-accounts/emails">Para confirmar (${pend.length})</a><a class="${aba === 'hist' ? 'on' : ''}" href="#/key-accounts/emails?aba=hist">Histórico (30 dias)</a></div>${list}`;
   }
 
-  function doacoes() {
-    return head('Doações', 'Quanto foi produzido a mais do que o vendido, por cliente e por mês.') +
-      note('<b>Rastreio das doações.</b> Com a quantidade doada separada da vendida no item, dá para ver o quanto estamos enviando a cada cliente e se a doação foi diluída no preço.') +
-      `<div class="card">${table(['Cliente', 'Mês', { t: 'Itens', num: 1 }, { t: 'Doado (ex.)', num: 1 }, { t: 'Custo estimado', num: 1 }, 'Diluído no preço'], [
-        `<tr><td>${chip('somos')} Somos Educação</td><td>dez/2026</td><td class="num">214</td><td class="num">214</td><td class="num">R$ 1.926,00</td><td>Não</td></tr>`,
-        `<tr><td>${chip('moderna')} Editora Moderna</td><td>dez/2026</td><td class="num">248</td><td class="num">29.760</td><td class="num">R$ 98.208,00</td><td>Sim (122 itens)</td></tr>`,
-        `<tr><td>${chip('somos')} Somos Educação</td><td>nov/2026</td><td class="num">188</td><td class="num">188</td><td class="num">R$ 1.692,00</td><td>Não</td></tr>`])}</div>`;
+  function entradas() {
+    return head('Entradas', 'Solte a calculadora (.xlsx) de prévia ou validação, a SPG/PPG para gerar a colagem da calculadora, o PCP e o mapa de saída da Arco, e, da triangulação de papel: a calculadora da gráfica parceira, o controle de terceiros, a planilha de pedidos às gráficas (GERAL) e o retorno do ESCC0608 (.txt), e da OC: a solicitação de OC (aba "Resumo OC") e o pedido (PDF da Arco — SAP ou V360 —, da Escola da Inteligência, da Raízes ou da Posigraf, ou a planilha "Pedido de Compra"). O sistema mostra o que entendeu e só grava quando você confirmar.', '', origin('Dados › Entradas', 'ent')) +
+      note('<b>Por que é uma tela nova no LogHub:</b> são arquivos do cliente ou de parceiros que não nascem no LogHub. Saem daqui os XMLs de NF-e, cartas de correção e cancelamentos: as notas vêm do Datasul.') +
+      `<div class="drop" data-act="arquivo" style="cursor:pointer;padding:28px">${ic('upload')}<br><b>Arraste os arquivos ou clique para escolher</b><br>planilhas .xlsx (calculadora, SPG/PPG, triangulação, solicitação de OC), PDF do pedido, CSV do PCP e do mapa de saída e o retorno do ESCC0608 .txt</div>
+      <div class="card" style="margin-top:16px"><h2>Todas as importações</h2><p class="sub">Cada arquivo que entrou no sistema: quem, quando, o que leu, o que gravou e se a conta fechou.</p>
+      <div class="toolbar">${segm(['7 dias', '30 dias', '90 dias'], '7 dias')}<button class="btn">Todos os módulos ▾</button><label class="btn"><input type="checkbox"> Só com problema ou esperando</label></div>
+      ${table(['Quando', 'Módulo', 'O que entrou', { t: 'Lidas', num: 1 }, { t: 'Gravadas', num: 1 }, 'Conta', 'Situação'], D.importacoes.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td><b>${r[2]}</b><div class="sm">${r[3]}</div></td><td class="num">${r[4]}</td><td class="num">${r[5]}</td><td>${r[6] === 'fechou' ? '<span class="badge good">fechou</span>' : '<span class="badge bad">não fechou</span>'}</td><td>${badge(r[7])}</td></tr>`))}</div>`;
+  }
+
+  function cadastro(q) {
+    const aba = q.get('aba') || 'contas';
+    const tabs = [['contas', 'Contas'], ['bp', 'BP e meta'], ['forecast', 'Forecast'], ['contrato', 'Contrato × avulso'], ['margem', 'Margem'], ['mercado', 'Mercado']];
+    const tb = `<div class="tabs">${tabs.map(([k, t]) => `<a class="${k === aba ? 'on' : ''}" href="#/key-accounts/cadastro?aba=${k}">${t}</a>`).join('')}</div>`;
+    const inp = (l, v = '', ph = '', w = '') => `<div class="field" ${w ? `style="grid-column:span ${w}"` : ''}><label>${l}</label><input class="input" value="${v}" placeholder="${ph}"></div>`;
+    const monthGrid = (vals, lbl) => `<div class="mgrid">${D.meses.map((m, i) => `<div class="field"><label>${m}</label><input class="input num" value="${vals ? nf(vals[i]) : ''}" placeholder="R$ mil"></div>`).join('')}</div>`;
+    let body = '';
+    if (aba === 'contas') body = Object.entries(D.contas).map(([id, c]) => `<div class="card"><h2>${c.nome}</h2><p class="sub">Código interno: ${id}</p><div class="fgrid">${inp('Nome', c.nome)}${inp('Grupo de clientes no LogHub', c.integrador)}${inp('Executivo', c.exec)}${inp('Meta acima do BP (%)', c.metaPct)}${inp('Forma de pagamento (dias)', c.pagamento)}${inp('Entra na comparação de preço por página', id === 'somos' ? 'Não' : 'Sim')}</div><div class="row"><button class="btn primary" data-act="salvar">Salvar</button><span class="muted">Empresas, CNPJs e códigos do Datasul vêm do cadastro de clientes (Metrics) agrupado nesta conta.</span></div></div>`).join('');
+    if (aba === 'bp') body = Object.entries(D.contas).map(([id, c]) => `<div class="card"><h2>${c.nome} · BP 2026 (R$ mil)</h2><p class="sub">A meta é o BP + ${c.metaPct}%.</p>${monthGrid(c.bp)}<button class="btn primary" data-act="salvar">Salvar</button></div>`).join('');
+    if (aba === 'forecast') body = `<div class="card"><div class="card-head"><div><h2>Forecast das propostas em aberto</h2><p class="sub mt0">Propostas que podem faturar no mês, por temperatura. Entram em "Forecast quente" na visão da conta.</p></div><div class="actions"><button class="btn primary" data-act="salvar">+ Lançar proposta</button></div></div>${table(['Conta', 'Proposta', 'Mês', 'Temperatura', { t: 'Valor', num: 1 }], [['arco', 'Chamado 3221 · SPE reentrada', 'dez/2026', 'Quente', 'R$ 100.000,00'], ['moderna', 'Cotação 400310 · Exportação Chile', 'jan/2027', 'Morno', 'R$ 399.067,00'], ['moderna', 'Cotação 1090 · Produção Literaturas', 'jan/2027', 'Frio', 'R$ 290.000,00']].map(r => `<tr><td>${chip(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td>${badge(r[3], r[3] === 'Quente' ? 'bad' : r[3] === 'Morno' ? 'warn' : 'gray')}</td><td class="num">${r[4]}</td></tr>`))}</div>`;
+    if (aba === 'contrato') body = Object.entries(D.contas).map(([id, c]) => `<div class="card"><h2>${c.nome} · quanto de cada mês é contrato (R$ mil)</h2><p class="sub">O resto do faturado vira pedido avulso.</p>${monthGrid(null)}<button class="btn primary" data-act="salvar">Salvar</button></div>`).join('');
+    if (aba === 'margem') body = `<div class="card"><h2>Receita, MC e LB por mês</h2><p class="sub">Alimenta MC, LB e "Margem de contribuição por mês" na visão da conta.</p><div class="toolbar"><select class="input"><option>Arco</option><option>Somos</option><option>Moderna</option></select><select class="input"><option>2026</option></select></div>${table(['Mês', 'Receita (R$ mil)', 'MC (R$ mil)', 'LB (R$ mil)'], D.meses.map(m => `<tr><td>${m}</td><td><input class="input num" placeholder="—"></td><td><input class="input num" placeholder="—"></td><td><input class="input num" placeholder="—"></td></tr>`))}<div style="margin-top:12px"><button class="btn primary" data-act="salvar">Salvar</button></div></div>`;
+    if (aba === 'mercado') body = Object.entries(D.contas).map(([id, c]) => `<div class="card"><h2>${c.nome} · mercado</h2><div class="fgrid">${inp('Gasto anual do cliente com impressão — SAM (R$)', '', 'ex.: 60.000.000')}${inp('SAM Digital (R$)')}${inp('SAM Plana (R$)')}${inp('SAM Rotativa (R$)')}</div><div class="field"><label>De onde vem o SAM</label><textarea class="input" rows="2">Sem dado público. Preencher com a estimativa do executivo (gasto anual do cliente com impressão).</textarea></div><button class="btn primary" data-act="salvar">Salvar</button></div>`).join('');
+    return head('Cadastro da conta', 'O que a visão da conta precisa e o sistema não sabe sozinho: executivo, meta, forma de pagamento, BP, forecast das propostas, contrato, margem e mercado.', '', origin('Administração do painel de Key Account', 'ent')) + tb + body;
+  }
+
+  // ================= COMERCIAL =================
+  function orcamentos() {
+    const rows = [
+      [2311, 'GRUPO-31 · item 1', 'Arco Editorial Eireli', 'Chamado 3222 · Avaliações SAS ENEM', 'Henrique Aragão', 'Marcos Bolina', '—', '—', 'Em orçamento', '17/12/2026 09:55'],
+      [2310, 'GRUPO-30 · item 1', 'Somos Educação - Saraiva', 'Cotarys DIGITAL · 17DEZ26 · 8 itens', 'Jorge Sakovic', 'Marcos Bolina', '—', 'R$ 77.081,00', 'Executivo', '17/12/2026 09:20'],
+      [2299, 'GRUPO-29 · item 1', 'Editora Littere', 'Orçamento Littere · 13 itens', 'Denilson Silva', '—', 'R$ 1.100.085,00', '—', 'Proposta enviada', '16/12/2026 18:02'],
+      [2294, 'GRUPO-28 · item 1', 'Editora Moderna', 'Cotação 1091 · PLANA_DIGITAL', 'Henrique Aragão', 'Valter', 'R$ 66.343,00', '—', 'Proposta enviada', '16/12/2026 11:40'],
+      [42, 'GRUPO-18 · item 1', 'Panini Brasil Ltda', 'Homem-Aranha', 'Ricardo Mattos', '—', 'R$ 16.475,40', 'R$ 15.435,00', 'Aberto', '14/12/2026 14:03'],
+    ];
+    return head('Orçamentos', 'Primeira etapa do fluxo comercial. Cada grupo reúne os orçamentos de um pedido do cliente.', '<button class="btn primary">Novo orçamento</button>', origin('substitui Orçamentos › Cotações e Propostas do Integrador', 'loghub')) +
+      note('O LogHub já centraliza as propostas: a cotação nasce aqui, com orçamentista e vendedor. Por isso somem a importação do Painel de Orçamentos e a leitura do e-mail do grupo para abrir cotação. Chamados da Arco e cotações do Cotarys ligam-se à Key Account pelo número do cliente.') +
+      `<div class="tabs"><a class="on">Orçamentos</a><a>Grupos</a></div><div class="card"><div class="toolbar"><div class="input grow search">${ic('search')}<span>Número, GRUPO, chamado, cotação do cliente, descrição ou cliente</span></div><button class="btn">Todos os orçamentistas ▾</button><button class="btn">Todos os vendedores ▾</button>${segm(['Abertos', 'Ganhos', 'Perdidos', 'Todos'], 'Abertos')}</div>
+      ${table(['Orçamento', 'Cliente', 'Descrição', 'Orçamentista', 'Vendedor', 'XL106', 'Digital', 'Status', 'Atualizado'], rows.map(r => `<tr><td><a class="id">${r[0]}</a><div class="sm">${r[1]}</div></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><b>${r[6]}</b></td><td><b>${r[7]}</b></td><td>${badge(r[8], r[8] === 'Proposta enviada' ? 'warn' : r[8] === 'Executivo' ? '' : '')}</td><td class="sm">${r[9]}</td></tr>`))}</div>`;
+  }
+
+  function kanban() {
+    const col = (t, dot, n, sub, cards) => `<div class="kcol"><h3><i class="dot" style="background:${dot}"></i>${t} <span class="right muted">${n}</span></h3><div class="ksub">${sub}</div>${cards.map(c => `<div class="kcard"><div class="row"><b class="blue">${c[0]}</b><span class="right sm ${c[4] ? 'delta-down' : ''}">${c[1]}</span></div><div class="t">${c[2]}</div><div class="s">${c[3]}</div></div>`).join('')}</div>`;
+    return head('Kanban', 'Acompanhe os negócios em aberto em cada etapa comercial.', '', origin('substitui o Painel e o quadro de Cotações do Integrador', 'loghub')) +
+      kpis([kpi('Na fila', '6', 'a mais antiga chegou há 8 dias'), kpi('Em orçamento e no PCP', '72', 'com um orçamentista ou no executivo', 'c-blue'), kpi('Com o cliente', 'R$ 9.277.124,55', '64 propostas enviadas, valor de partida', 'c-warn'), kpi('Confirmado', 'R$ 5.257.593,91', '73 cotações, valor fechado', 'c-good')]) +
+      `<div class="toolbar"><div class="input grow search">${ic('search')}<span>Número, assunto, cliente, vendedor, CT ou proposta</span></div><button class="btn">Todos os orçamentistas ▾</button><button class="btn">Todos os vendedores ▾</button><button class="btn">${ic('calendar')} Chegada: 01/12/26 – 31/12/26</button></div>
+      <div class="kanban">${col('Na fila', '#9aa3ad', 6, 'Chegou e ninguém pegou', [['2297', 'há 8 dias', 'Cotação livreto família + manuseio', 'Cliente a escolher', 1], ['2173', 'há 7 dias', 'Imprimir – cotação Haikai Editora', 'Cliente a escolher', 1]])}
+        ${col('Em orçamento', '#1d6fb8', 61, 'Um orçamentista está montando', [['2311', 'hoje', 'Executivo – Arco – Chamado 3222', 'ARCO · Marcos Bolina · Ref. chamado'], ['2308', 'hoje', 'RFP – Kits físicos – Campanha de matrícula', 'Cliente a escolher']])}
+        ${col('Proposta enviada', '#e0a43a', 64, 'R$ 9.277.124,55', [['2225', 'hoje', 'Editora LVM', 'R$ 9.430,00 · 1 item'], ['2299', 'hoje', 'Orçamento Littere', 'R$ 1.100.085,00 · 13 itens']])}
+        ${col('Executivo', '#1d6fb8', 11, 'R$ 1.184.619,48', [['2310', 'hoje', 'Somos Cotarys DIGITAL – 17DEZ26', 'R$ 77.081,00 · 8 itens'], ['2309', 'hoje', 'Somos Cotarys DIGITAL – 17DEZ26', 'R$ 178.101,00 · 28 itens']])}
+        ${col('Confirmado', '#2e9e5b', 80, 'R$ 5.257.593,91', [['2149', 'hoje', 'Caderno Novo Arte Anos Iniciais', 'R$ 4.316,60 · 5 itens'], ['2123', 'hoje', 'Abecedário de cordel', 'R$ 10.550,00 · 1 item']])}
+        ${col('Perdido', '#c0392b', 18, 'R$ 11.783.083,12', [['Moderna 800593', 'hoje', 'Cotação 800593_SM_MK_LN', 'MODERNA / SANTILLANA']])}</div>`;
+  }
+
+  function indicadores(q) {
+    const aba = q.get('aba') || 'comerciais';
+    return head('Indicadores', 'Números do comercial: conversão, margem, renegociações, PCP e quem mais fecha; formatos, papéis e cidades mais cotados.', '', origin('Indicadores › Indicadores comerciais e Análise de cotações')) +
+      `<div class="tabs"><a class="${aba === 'comerciais' ? 'on' : ''}" href="#/comercial/indicadores">Indicadores comerciais</a><a class="${aba === 'analise' ? 'on' : ''}" href="#/comercial/indicadores?aba=analise">Análise de cotações</a></div>` +
+      (aba === 'comerciais' ? kpis([kpi('Conversão', '16%', '65 de 99 decididos'), kpi('Total orçado', 'R$ 1.739.491,81', '193 orçamentos'), kpi('Total fechado', 'R$ 228.742,16', '65 pedidos confirmados', 'c-good'), kpi('Ticket médio', 'R$ 3.519,11', 'fechado ÷ pedidos')]) + `<div class="stub">Mesmos quadros do Integrador (por orçamentista, vendedor, renegociação e retorno do PCP), lidos dos orçamentos do LogHub.</div>`
+        : `<div class="grid g3"><div class="card"><h2>Formatos mais cotados</h2>${table(['Formato', { t: 'Cotações', num: 1 }], [['205 × 275', 412], ['148 × 210', 288], ['210 × 280', 141]].map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`))}</div><div class="card"><h2>Papéis mais cotados</h2>${table(['Papel', { t: 'Cotações', num: 1 }], [['Offset 75 g', 530], ['Offset 90 g', 219], ['Cartão 250 g', 198]].map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`))}</div><div class="card"><h2>Quanto virou pedido</h2>${table(['Encadernação', { t: 'Conversão', num: 1 }], [['PUR', '31%'], ['Grampo', '22%'], ['Costura', '18%']].map(r => `<tr><td>${r[0]}</td><td class="num">${r[1]}</td></tr>`))}</div></div>`);
   }
 
   // ================= FINANCEIRO =================
   function forecast(q) {
-    const tab = q.get('aba') || 'sop';
-    const tabs = tabsLinks([['ano', 'Ano', '#/financeiro/forecast?aba=ano'], ['sop', 'S&OP', '#/financeiro/forecast?aba=sop'], ['linhas', 'Linhas', '#/financeiro/forecast?aba=linhas'], ['rodada', 'Rodada', '#/financeiro/forecast?aba=rodada'], ['mes', 'Mês', '#/financeiro/forecast?aba=mes'], ['fontes', 'Fontes', '#/financeiro/forecast?aba=fontes']], tab);
+    const aba = q.get('aba') || 'semana';
+    const tabs = [['semana', 'Semana'], ['ano', 'Ano'], ['bp', 'BP'], ['faturamento', 'Faturamento'], ['pendencias', 'Pendências'], ['motor', 'Motor e fontes']];
+    const tb = `<div class="tabs">${tabs.map(([k, t]) => `<a class="${k === aba ? 'on' : ''}" href="#/financeiro/forecast?aba=${k}">${t}</a>`).join('')}</div>`;
     let body = '';
-    if (tab === 'fontes') body = `<div class="card"><h2>Fontes do forecast</h2><p class="sub">Todas lidas no LogHub; nenhuma depende mais do Integrador</p>${table(['Fonte', 'Contas', 'Regra', 'Última leitura', { t: 'Dezembro', num: 1 }], [
-      `<tr><td>PCP da Arco ${tagNew()}</td><td>${chip('arco')}</td><td class="sm">tiragem × preço vigente; faturado abate da data mais antiga</td><td>14/12 · foto semanal</td><td class="num">R$ 2,67 mi</td></tr>`,
-      `<tr><td>Chamados formalizados ${tagNew()}</td><td>${chip('arco')}</td><td class="sm">pela data de coleta</td><td>17/12 08:41</td><td class="num">R$ 0,31 mi</td></tr>`,
-      `<tr><td>Previsão do BID (lançamento) ${tagNew()}</td><td>${chip('arco')}</td><td class="sm">sai sozinha quando o SKU ganha preço</td><td>02/12</td><td class="num">R$ 0,42 mi</td></tr>`,
-      `<tr><td>Cotações confirmadas ${tagNew()}</td><td>${chip('somos')} ${chip('moderna')}</td><td class="sm">pela entrega do item; risco sacado: valor orçado até o pedido chegar, depois o do pedido</td><td>17/12 09:00</td><td class="num">R$ 2,81 mi</td></tr>`,
-      `<tr><td>Planilha semanal do PCP</td><td class="muted">carteira geral</td><td class="sm">aba FATURAMENTO</td><td>17/12 07:00</td><td class="num">R$ 0,62 mi</td></tr>`,
-      `<tr><td>Faturado (Datasul direto) ${tagNew('muda')}</td><td class="muted">todas</td><td class="sm">nota por item, com pedido do cliente e OP</td><td>17/12 09:10</td><td class="num">R$ 8,22 mi</td></tr>`])}</div>`;
-    else if (tab === 'sop') body = `<div class="grid g4" style="margin-bottom:16px">${stat('BP do mês', 'R$ 10.817.013', 'plano do ano para o mês')}${stat('Forecast S51', 'R$ 17.061.467', 'S50: R$ 16.815.562 (+R$ 245.905)')}${stat('Faturado no mês', 'R$ 8.223.543', '48% do forecast · Datasul')}${stat('Previsão da semana (PCP)', 'R$ 622.814', 'não muda o forecast')}</div>
-      <div class="card"><h2>Key Accounts ${tagNew()}</h2><p class="sub">Grupos vindos do cadastro de Contas Key Account, não mais fixos no código</p>${table(['Conta', { t: 'BP', num: 1 }, { t: 'Forecast', num: 1 }, { t: 'Faturado', num: 1 }, { t: '% fat × F', num: 1 }, { t: 'Pendente de faturar', num: 1 }], D.contas.map(c => `<tr class="click" data-href="#/key-accounts/visao?c=${c.id}"><td>${chip(c.id)}</td><td class="num">${mi(c.bpMes)}</td><td class="num">${mi(c.fcMes)}</td><td class="num">${mi(c.fatMes)}</td><td class="num">${Math.round(c.fatMes / c.fcMes * 100)}%</td><td class="num">${mi(c.fcMes - c.fatMes)}</td></tr>`))}</div>
-      <div class="card"><h2>Por segmento</h2>${table(['Segmento', { t: 'Forecast S50', num: 1 }, { t: 'Forecast S51', num: 1 }, { t: 'BP', num: 1 }, { t: 'Faturado', num: 1 }], [['Editorial', '13.983.893', '14.229.798', '7.970.255', '6.963.234'], ['Transacional', '1.888.053', '1.888.053', '1.867.000', '1.075.924'], ['EZPAY', '943.616', '943.616', '979.759', '154.667']].map(r => `<tr><td>${r[0]}</td><td class="num">R$ ${r[1]}</td><td class="num">R$ ${r[2]}</td><td class="num">R$ ${r[3]}</td><td class="num">R$ ${r[4]}</td></tr>`))}<div class="row" style="margin-top:12px"><button class="btn">Slide da CG</button><button class="btn">E-mail semanal</button><button class="btn primary">Publicar semana</button></div></div>`;
-    else body = '<div class="stub">Aba igual à do LogHub atual (/financeiro/forecast).</div>';
-    return head('Forecast', 'BP, forecast e faturado do ano.') + note('<b>Volta ao menu.</b> O forecast já existe no LogHub (hoje fora do menu, como legado). A proposta é publicar a S&OP aqui e ler as fontes das Key Accounts no LogHub, desligando o forecast do Integrador.') + tabs + body;
+    if (aba === 'semana') body = `<div class="row" style="justify-content:space-between;align-items:flex-end;margin-bottom:12px"><div><h3 class="sec" style="margin:0">Forecast</h3><p class="sub mt0">Dezembro de 2026 · semana 51, de 14/12 a 20/12 · como a reunião vê o mês</p></div><div class="row"><button class="btn">dezembro de 2026</button><button class="btn">S51 · 14/12 a 20/12</button><button class="btn">CG e e-mail</button><button class="btn">Exportar</button></div></div>` +
+      kpis([kpi('BP do mês', 'R$ 10.817.013', 'plano do ano para o mês'), kpi('Forecast S51', 'R$ 17.061.467', 'S50: R$ 16.815.562 (+R$ 245.905)', 'c-blue'), kpi('Faturado no mês', 'R$ 8.223.543', '48% do forecast · R$ 29.718 sem linha no Forecast', 'c-good'), kpi('Previsão da semana (PCP)', 'R$ 622.814', 'tudo que o PCP prevê na semana; não muda o forecast')]) +
+      `<div class="card"><h2>Por segmento <span class="muted" style="font-weight:400;font-size:12px">clique no segmento ou na tecnologia para ver os clientes</span></h2>${table(['Segmento', { t: 'Forecast S50', num: 1 }, { t: 'Forecast S51', num: 1 }, { t: 'BP', num: 1 }, { t: '% F × BP', num: 1 }, { t: 'Faturado', num: 1 }, { t: '% Fat × F', num: 1 }, { t: 'Previsão semana', num: 1 }], [
+        ['<b>Editorial</b> <span class="sm">inclui lançado à mão</span>', '13.983.893', '14.229.798', '7.970.255', '179%', '6.963.234', '49%', '622.814'], ['<span class="sm" style="padding-left:12px">Impressão Digital</span>', '', '6.897.432', '', '', '4.583.504', '66%', ''], ['<span class="sm" style="padding-left:12px">Impressão Rotativa</span>', '', '5.036', '', '', '5.036', '100%', ''], ['<span class="sm" style="padding-left:12px">Impressão Plana</span>', '', '7.327.330', '', '', '2.374.694', '32%', ''],
+        ['<b>Embalagens</b>', '0', '0', '0', '—', '0', '—', '—'], ['<b>Transacional</b>', '1.888.053', '1.888.053', '1.867.000', '101%', '1.075.924', '57%', '—'], ['<b>EZPAY</b>', '943.616', '943.616', '979.759', '96%', '154.667', '16%', '—'], ['<b>Simulados</b>', '0', '0', '0', '—', '0', '—', '—'], ['<span class="muted">Sem linha no Forecast</span>', '', '', '', '', '29.718', '', ''], ['<b>TOTAL</b>', '16.815.562', '17.061.467', '10.817.013', '158%', '8.223.543', '48%', '622.814']]
+        .map(r => `<tr><td>${r[0]}</td>${r.slice(1).map(v => `<td class="num">${v && !/[%—]/.test(v) ? 'R$ ' + v : v}</td>`).join('')}</tr>`))}<p class="muted" style="margin-top:8px">S50: publicada no LogHub.</p></div>`;
+    else if (aba === 'motor') body = `<div class="card"><h2>Fontes do forecast</h2><p class="sub">Todas lidas no próprio LogHub</p>${table(['Fonte', 'Antes (Integrador)', 'No LogHub'], [
+      ['Arco', 'Fonte "Arco (Integrador)", lida de hora em hora', 'Key Accounts › Previsão: PCP + chamados formalizados'], ['Calculadora', 'Fonte "Calculadora", sincronizada', 'Orçamentos do LogHub (a proposta nasce nele)'], ['Painel de Orçamentos', 'Planilha importada a cada 2 horas', '<span class="badge gray">deixa de existir</span> mesmos dados nos orçamentos'],
+      ['Planilha semanal do PCP (ATC)', 'Lida no Drive', 'Igual'], ['Toyota (planilha do PCP)', 'Lida no Drive', 'Igual'], ['Faturado', 'Planilha diária do Datasul + XML', 'Datasul']].map(r => `<tr><td><b>${r[0]}</b></td><td class="sm">${r[1]}</td><td>${r[2]}</td></tr>`))}</div>`;
+    else body = `<div class="stub">Aba igual à do Integrador (${tabs.find(t => t[0] === aba)[1]}). O LogHub já tem essa lógica em /financeiro/forecast.</div>`;
+    return head('Forecast', 'S&amp;OP da semana, ano, faturamento por competência, pendências e o motor das fontes.', '', origin('Comercial › Forecast (o LogHub já tem; volta ao menu)')) + tb + body;
   }
 
-  function relatorio() {
-    return head('Relatório de faturamento', 'Receita, margens e custos por cliente a partir do MG1 no data lake.') + `<div class="grid g4" style="margin-bottom:16px">${stat('Receita bruta geral', 'R$ 934,6 mi', '2022 a out/2026')}${stat('Ticket médio geral', 'R$ 2,97', '')}${stat('Margem Arco (2026)', '18,4%', 'sem ociosidade')}${stat('Margem Moderna (2026)', '21,2%', 'sem ociosidade')}</div><div class="stub">Tela do LogHub atual, sem mudança. A margem por conta Key Account aparece na Visão da conta.</div>`;
+  function contratos() {
+    return head('Contratos', 'Transacional e EZPAY: vigência, renovação e encerramento — o forecast segue o contrato.', '<button class="btn primary">+ Novo contrato</button>', origin('Comercial › Contratos')) +
+      kpis([kpi('Contratos vigentes', '14', 'Transacional e EZPAY'), kpi('Vencem em 90 dias', '3', 'renovar ou encerrar', 'c-warn'), kpi('Forecast mensal dos contratos', 'R$ 2.831.669', 'Transacional + EZPAY', 'c-blue')]) +
+      `<div class="card" style="padding:0">${table(['Cliente', 'Segmento', 'Vigência', { t: 'Valor mensal', num: 1 }, 'Situação'], [['Cliente transacional A', 'Transacional', '01/2026 – 12/2026', 'R$ 410.000', 'Renovar'], ['Cliente EZPAY B', 'EZPAY', '03/2025 – 02/2027', 'R$ 215.300', 'Vigente'], ['Cliente transacional C', 'Transacional', '07/2026 – 06/2027', 'R$ 188.900', 'Vigente']].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="num">${r[3]}</td><td>${badge(r[4], r[4] === 'Renovar' ? 'warn' : 'good')}</td></tr>`))}</div>`;
   }
 
-  function programacao() {
-    return head('Programação de impressão', 'Capacidade livre e ocupação por cliente de cada impressora nos próximos dias.') + `<div class="grid g4" style="margin-bottom:16px">${stat('XL_106', '17%', 'ocupada no período')}${stat('KOMORI 2', '1%', 'ocupada no período')}${stat('HP T470', '4%', 'ocupada no período')}${stat('Indigo 12000', '20%', 'ocupada no período')}</div><div class="stub">Tela do LogHub atual, sem mudança. Usada para responder prazo de chamado e do Cotarys.</div>`;
+  function socios() {
+    return head('Números para sócios', 'A tela dos sócios externos: BP, forecast e faturado por segmento, em tempo real.', '', origin('Comercial › Números para sócios')) +
+      kpis([kpi('BP 2026', 'R$ 189,4 mi', 'plano do ano'), kpi('Forecast 2026', 'R$ 214,7 mi', '113% do BP', 'c-blue'), kpi('Faturado 2026', 'R$ 191,2 mi', 'até 17/12', 'c-good')]) +
+      `<div class="card">${table(['Segmento', { t: 'BP', num: 1 }, { t: 'Forecast', num: 1 }, { t: 'Faturado', num: 1 }], [['Editorial', '142,1', '168,3', '151,0'], ['Transacional', '22,4', '22,6', '20,3'], ['EZPAY', '11,8', '11,3', '9,6'], ['Simulados', '13,1', '12,5', '10,3']].map(r => `<tr><td>${r[0]}</td><td class="num">R$ ${r[1]} mi</td><td class="num">R$ ${r[2]} mi</td><td class="num">R$ ${r[3]} mi</td></tr>`))}</div>`;
   }
 
-  // ================= ADMIN =================
+  const lhPage = (t, sub, txt) => head(t, sub, '', origin('já existe no LogHub', 'loghub')) + `<div class="stub">${txt}</div>`;
   function integracoes() {
-    return head('Integrações', 'Contas e fontes externas que o LogHub lê.') +
-      `<div class="card"><div class="card-head"><div><h2>Datasul ${tagNew('muda')}</h2><p class="sub mt0">Notas e itens direto do ERP, com pedido do cliente (xPed/nItemPed) e OP. Substitui a planilha "Vendas Diárias" no Drive e a leitura de XML pelo Gmail.</p></div><div class="actions"><button class="btn">Sincronizar agora</button></div></div>${badge('Aplicado').replace('Aplicado', 'Conectado')} <span class="muted">última leitura 17/12/2026 09:10 · 1.284 itens de NF no mês</span></div>
-      <div class="card"><div class="card-head"><div><h2>Caixas de entrada do cliente ${tagNew()}</h2><p class="sub mt0">Caixas que alimentam a Caixa de entrada do Comercial. Só e-mails de fora.</p></div><div class="actions"><button class="btn primary">Adicionar caixa</button></div></div>
-      ${table(['Caixa', 'O que chega', 'Contas', 'Situação'], [`<tr><td>keyaccounts@logprint.com.br</td><td>Chamados, validação de custos, cotações</td><td>${chip('arco')} ${chip('moderna')}</td><td>${badge('Aplicado').replace('Aplicado', 'Lendo')}</td></tr>`, `<tr><td>cotarys@logprint.com.br</td><td>Liberações do Cotarys</td><td>${chip('somos')}</td><td>${badge('Aplicado').replace('Aplicado', 'Lendo')}</td></tr>`, `<tr><td>pedidos@logprint.com.br</td><td>SAP Business Network, PDFs de pedido</td><td>${chip('arco')} ${chip('somos')}</td><td>${badge('Aplicado').replace('Aplicado', 'Lendo')}</td></tr>`])}</div>
-      <div class="card"><h2>Clientes do Metrics</h2><p class="sub">Todo dia às 3h (Brasília), o LogHub copia os clientes do Metrics.</p><span class="muted">17/12/2026 06:04 · 7.983 clientes: 0 novos, 0 atualizados, 0 removidos.</span></div>`;
+    return head('Integrações', 'Contas e fontes externas que o LogHub lê.', '', origin('substitui Dados › Integrações do Integrador', 'loghub')) +
+      `<div class="card"><h2>Datasul</h2><p class="sub">Notas e itens direto do ERP, com o pedido do cliente e a OP. Substitui a planilha diária no Drive e a leitura de XML.</p>${badge('Conferida').replace('Conferida', 'Conectado')} <span class="muted">última leitura 17/12/2026 09:10</span></div>
+      <div class="card"><h2>Conta Google</h2><p class="sub">Drive (planilha do PCP, Toyota) e a caixa de e-mail lida pela tela Key Accounts › E-mails.</p><span class="badge warn">Configurar</span></div>
+      <div class="card"><h2>Clientes do Metrics</h2><p class="sub">Todo dia às 3h (Brasília), o LogHub copia os clientes do Metrics.</p><span class="muted">17/12/2026 06:04 · 7.983 clientes.</span></div>`;
   }
-
-  const stub = t => head(t, '') + '<div class="stub">Tela existente do LogHub, sem mudança nesta proposta.</div>';
 
   // ---------- modais ----------
   const MODAIS = {
-    'importar-calc': () => `<h3>Importar calculadora da Arco</h3><p class="muted">O Excel do ciclo é lido como está; cada importação vira uma versão.</p>
-      <div class="field"><label>Ciclo</label><select class="input"><option>V3 2027</option><option>V4 2027</option></select></div>
-      <div class="drop"><b>CALC_ARCO_V3_v5.xlsx</b><br>arraste o arquivo ou clique para escolher</div>
-      <div class="sect-title">Conferência antes de gravar</div>
-      <div class="alert good">Colunas achadas pelo nome: SKU, Tecnologia, Páginas, Serviço, Impressão, Acabamento, Manuseio, Custo adicional, Papel GRÁFICA, Papel ARCO, Papel ARCO TRIANG.</div>
-      ${table(['', { t: 'Lido', num: 1 }, { t: 'Gravado', num: 1 }], ['<tr><td>SKUs</td><td class="num">86</td><td class="num">86</td></tr>', '<tr><td>Valor</td><td class="num">R$ 3.904.120,00</td><td class="num">R$ 3.904.120,00</td></tr>', '<tr><td>SKUs com preço novo</td><td class="num">12</td><td class="num">12 (como prévia)</td></tr>'])}
-      <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Versão 5 gravada como prévia · 12 SKUs saíram de 'sem preço'">Gravar versão 5</button></div>`,
-    spg: () => `<h3>Gerar colagem da SPG</h3><p class="muted">Monta a colagem no layout da calculadora do ciclo escolhido, para colar no Excel da Arco.</p>
-      <div class="field"><label>SPG</label><select class="input"><option>SPG V3 · SAE · 16/12/2026 (86 SKUs)</option></select></div><div class="field"><label>Layout</label><select class="input"><option>Calculadora V3 · v4 (colunas reconhecidas)</option></select></div>
-      <div class="alert info">Se o layout da calculadora mudar no ciclo, o LogHub avisa quais colunas não reconheceu antes de gerar.</div>
-      <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Colagem gerada: SPG_V3_colagem.xlsx">Gerar arquivo</button></div>`,
-    lote: () => `<h3>Fechamento em lote · cotação 400871</h3><p class="muted">Suba a planilha que a Moderna devolveu com o que fechou.</p>
-      <div class="drop"><b>Cotacao_400871_retorno.xlsx</b><br>planilha devolvida pelo cliente</div>
-      <div class="sect-title">Resultado</div>
-      ${table(['', { t: 'Itens', num: 1 }, { t: 'Valor', num: 1 }], ['<tr><td>Na planilha · viram executivo</td><td class="num">248</td><td class="num">R$ 1.499.050,00</td></tr>', '<tr><td>Fora da planilha · perdidos</td><td class="num">64</td><td class="num">R$ 402.300,00</td></tr>'])}
-      <div class="field" style="margin-top:12px"><label>Motivo para os 64 perdidos</label><select class="input"><option>Não cotado pelo cliente</option><option>Perdido por preço</option><option>Perdido por prazo</option></select></div>
-      <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Executivo 8 gerado com 248 itens · grupo em Confirmado parcial">Confirmar fechamento</button></div>`,
-    'importar-plan': () => `<h3>Subir planilha do cliente</h3><p class="muted">Planilha padrão da Moderna (aba Especificações). Cada linha vira um item com título, ISBN, tiragem, páginas, formato, local e prazo.</p><div class="drop"><b>Cotacao_1082_Santillana.xlsx</b></div><div class="alert good" style="margin-top:12px">214 linhas lidas = 214 itens gravados.</div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="214 itens criados no grupo">Criar itens</button></div>`,
-    'importar-pedido': () => `<h3>Importar pedido do cliente</h3><div class="field"><label>Emissor</label><select class="input"><option>SAP Cogna (XML do SAP Business Network)</option><option>SAP Arco (PDF)</option><option>Oracle/V360 (PDF)</option><option>Escola da Inteligência (PDF)</option><option>Raízes · Sankhya (PDF)</option><option>Posigraf (PDF)</option></select></div><div class="drop"><b>Arraste o XML ou o PDF</b><br>pedidos que chegam por e-mail entram sozinhos pela Caixa de entrada</div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Pedido lido: 3 linhas = 3 gravadas">Ler pedido</button></div>`,
-    'importar-pcp': () => `<h3>Subir planilha do PCP da Arco</h3><div class="drop"><b>PCP LOGPRINT 2027 - 21-12.xlsx</b></div><div class="alert warn" style="margin-top:12px">A coluna <b>"Final Replanejado"</b> apareceu duas vezes na aba PCP - PRINCIPAL. Escolha qual usar antes de gravar a foto.</div><div class="field"><label>Coluna</label><select class="input"><option>Final Replanejado (coluna AF)</option><option>Final Replanejado (coluna AH)</option></select></div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Foto de 21/12 gravada · 214 linhas = 214 gravadas">Gravar foto</button></div>`,
-    rodada: () => `<h3>Nova rodada de negociação</h3><div class="field"><label>Por exemplar</label><input class="input" value="R$ 7,30"></div><div class="field"><label>Quem pediu</label><input class="input" value="Vitor (Moderna)"></div><div class="alert warn">Desconto de 5,6% sobre a rodada inicial: acima da sua alçada (5%). Vai para aprovação de Marcos.</div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Rodada 4 enviada para aprovação">Registrar rodada</button></div>`,
-    vincular: () => `<h3>Vincular linha 4 do pedido 88231</h3><p class="muted">SKU 7719090 · Fundamental 1 · Projeto de vida · 1.100 ex.</p><div class="field"><label>Item do LogHub</label><select class="input"><option>Orç. 73 · Projeto de vida 1º ano (SKU 7719009)</option><option>Marcar como fora do pedido</option></select></div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Linha vinculada · pedido conferido: 7 linhas = 7 gravadas">Vincular</button></div>`,
+    lote: () => `<h3>Novo lote</h3><p class="muted">Marca + série na produção principal, ou o chamado inteiro.</p><div class="field"><label>Ciclo</label><select class="input"><option>V2 2027</option><option>Chamado</option></select></div><div class="field"><label>Marca</label><input class="input" value="SAE"></div><div class="field"><label>Série</label><input class="input" value="6º ano"></div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Lote criado">Criar lote</button></div>`,
+    pcp: () => `<h3>Importar PCP</h3><div class="drop"><b>PCP LOGPRINT - 2027 - PRINCIPAL - 17-12-2026.csv</b></div><div class="alert good" style="margin-top:12px">214 linhas lidas = 214 gravadas. Foto de 17/12/2026 guardada.</div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Foto do PCP aplicada">Aplicar</button></div>`,
+    mapa: () => `<h3>Importar consolidado</h3><div class="drop"><b>MAPA - Consolidado - LOGPRINT - 17-12-2026.csv</b></div><div class="alert good" style="margin-top:12px">88 mapas lidos = 88 gravados.</div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="Mapas aplicados">Aplicar</button></div>`,
+    arquivo: () => `<h3>O sistema entendeu</h3><p class="muted">Confira antes de gravar.</p>${table(['Arquivo', 'Entendeu como', 'Lidas', 'Conta'], ['<tr><td>CALC_V3_SAE_previa.xlsx</td><td>Calculadora Arco · prévia · V3</td><td>86 SKUs</td><td><span class="badge good">fechou</span></td></tr>', '<tr><td>4500056711.pdf</td><td>Pedido da Arco (SAP) · 6 linhas</td><td>6</td><td><span class="badge good">fechou</span></td></tr>'])}<div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="toast" data-msg="2 arquivos gravados">Gravar</button></div>`,
   };
 
   // ---------- roteador ----------
-  function route() {
-    S.modMenu = false;
-    render();
-  }
   function render() {
     const raw = location.hash.replace(/^#/, '') || '/';
     const [path, qs] = raw.split('?');
@@ -562,24 +413,24 @@
     const seg = path.split('/').filter(Boolean);
     const app = $('#app');
     if (!seg.length) { app.innerHTML = home() + protoBar(); return; }
-    const [mod, page, a, b] = seg;
+    const [mod, page, a] = seg;
     if (!MODS[mod]) { location.hash = '#/'; return; }
-    let body;
     const R = {
-      comercial: () => page === 'mesa' ? mesa() : page === 'entrada' ? entrada() : page === 'orcamentos' ? (a === 'novo' ? novoOrcamento() : a === 'grupos' ? grupo(b) : a ? orcamento(a, q) : orcamentos(q)) :
-        page === 'executivos' ? executivos() : page === 'confirmados' ? confirmados() : page === 'pedidos' ? (a ? pedido(a) : pedidos(q)) : page === 'kanban' ? kanban() : page === 'clientes' ? clientes() : stub(page),
-      'key-accounts': () => page === 'visao' ? visao(q) : page === 'contas' ? (a ? contaDet(a) : contas()) : page === 'validacao' ? (a ? lote(a) : validacao()) : page === 'pcp-cliente' ? pcpCliente(q) :
-        page === 'saida' ? saida() : page === 'kits' ? kits() : page === 'papel' ? papel() : page === 'doacoes' ? doacoes() : stub(page),
-      financeiro: () => page === 'forecast' ? forecast(q) : page === 'relatorio-de-faturamento' ? relatorio() : stub('Assistente financeiro'),
-      producao: () => programacao(),
-      admin: () => page === 'integracoes' ? integracoes() : stub((MODS.admin.nav.find(n => n[0] === page) || [, 'Administração'])[1]),
-      debug: () => stub('Cotações Nora'),
+      'key-accounts': { conta: () => contaView(a || 'arco', q), carteira, validacoes, pedidos, previsao, financeiro: financeiroKA, expedicao, triangulacao, emails, entradas, cadastro },
+      comercial: { orcamentos, kanban, indicadores, executivos: () => lhPage('Executivos', 'Gerados a partir de orçamentos ganhos.', 'Tela do LogHub de hoje.'), confirmados: () => lhPage('Confirmados', 'Gerados a partir de executivos ganhos.', 'Tela do LogHub de hoje.'), clientes: () => lhPage('Clientes', 'Clientes do Metrics, com busca por nome, código ou CNPJ.', 'Tela do LogHub de hoje. As empresas de cada Key Account ficam agrupadas pelo Cadastro da conta.') },
+      financeiro: { forecast, contratos, socios, 'relatorio-de-faturamento': () => lhPage('Relatório de faturamento', 'Receita, margens e custos por cliente a partir do MG1.', 'Tela do LogHub de hoje. Cobre a Rentabilidade do Integrador.'), assistente: () => lhPage('Assistente financeiro', '', 'Tela do LogHub de hoje.') },
+      producao: { 'programacao-de-impressao': () => lhPage('Programação de impressão', 'Capacidade livre e ocupação por cliente de cada impressora.', 'Tela do LogHub de hoje. Cobre Orçamentos › Operação · PCP do Integrador.') },
+      admin: { integracoes, uso: () => head('Uso do sistema', 'Quem usou, quanto tempo, em que tela e o que gravou.', '', origin('Dados › Uso do sistema')) + '<div class="stub">Igual ao Integrador.</div>' },
+      debug: {},
     };
-    body = R[mod]();
-    app.innerHTML = layout(mod, page, body) + protoBar();
+    const fn = (R[mod] || {})[page];
+    const label = (MODS[mod].nav.find(n => Array.isArray(n) && n[0] === page) || [, page])[1];
+    const body = fn ? fn(q) : lhPage(label || 'LogHub', '', 'Tela do LogHub de hoje, sem mudança.');
+    const pageKey = page === 'conta' ? `conta/${a || 'arco'}` : page;
+    app.innerHTML = layout(mod, pageKey, body) + protoBar();
     window.scrollTo(0, 0);
   }
-  const protoBar = () => `<div class="proto-bar"><span>Protótipo · dados de exemplo</span><button data-act="toggle-new">${document.body.classList.contains('hide-new') ? 'Mostrar' : 'Ocultar'} marcas de novo</button></div>`;
+  const protoBar = () => `<div class="proto-bar"><span>Protótipo · dados de exemplo</span><button data-act="toggle-new">${document.body.classList.contains('hide-new') ? 'Mostrar' : 'Ocultar'} origem das telas</button></div>`;
 
   // ---------- eventos ----------
   document.addEventListener('click', e => {
@@ -592,19 +443,12 @@
       if (a === 'modmenu') { if (t.closest('.mod-menu a')) return; S.modMenu = !S.modMenu; render(); return; }
       if (a === 'toggle-new') { document.body.classList.toggle('hide-new'); try { localStorage.setItem('hideNew', document.body.classList.contains('hide-new') ? '1' : '0'); } catch (err) {} render(); return; }
       if (a === 'toast') { closeModal(); toast(act.dataset.msg); return; }
-      if (a === 'inbox-ok') { S.resolvidos[+act.dataset.id] = 'Aplicado'; toast('Confirmado e gravado no LogHub'); render(); return; }
-      if (a === 'inbox-ign') { S.resolvidos[+act.dataset.id] = 'Ignorado'; render(); return; }
-      if (a === 'inbox-link') { toast('Protótipo: escolha outro grupo, cotação ou pedido'); return; }
+      if (a === 'salvar') { toast('Salvo'); return; }
+      if (a === 'mail-ok' || a === 'mail-no') { S.emails[+act.dataset.i] = a; toast(a === 'mail-ok' ? 'Confirmado e aplicado' : 'Recusado'); render(); return; }
       if (MODAIS[a]) { modal(MODAIS[a]()); return; }
     }
-    const ib = t.closest('[data-inbox]'); if (ib) { S.inboxSel = +ib.dataset.inbox; render(); return; }
-    const ibf = t.closest('[data-inboxf]'); if (ibf) { S.inboxFiltro = ibf.dataset.inboxf; render(); return; }
     const row = t.closest('tr[data-href]'); if (row && !t.closest('a,button')) { location.hash = row.dataset.href; return; }
   });
-  document.addEventListener('change', e => {
-    const s = e.target.closest('[data-qs]');
-    if (s) { const [path, qs] = location.hash.split('?'); const q = new URLSearchParams(qs || ''); q.set(s.dataset.qs, s.value); location.hash = path + '?' + q.toString(); }
-  });
-  window.addEventListener('hashchange', route);
-  route();
+  window.addEventListener('hashchange', () => { S.modMenu = false; render(); });
+  render();
 })();

@@ -1,22 +1,15 @@
 # LogHub · protótipo da migração do Integrador
 
-Protótipo navegável que reproduz o visual e a navegação do LogHub com as telas da proposta de migração das Key Accounts (Arco, Somos e Moderna). **Todos os dados são de exemplo.**
+Protótipo navegável do LogHub com as telas do Integrador trazidas para dentro dele. **Todos os dados são de exemplo.**
 
-As telas marcadas com **novo** são a proposta; as demais seguem o LogHub de hoje. O botão no canto inferior direito esconde as marcas para ver o sistema como ficaria.
+Regra da migração:
 
-## Por onde começar
+- **Do Integrador:** a tela entra como está (Key Accounts › Carteira, Validações, Pedidos, Previsão, Financeiro, Expedição, Triangulação, E-mails; Forecast, Contratos, Números para sócios, Indicadores, Uso do sistema).
+- **Já existe no LogHub:** usa a tela dele (centralização das propostas em Orçamentos e Kanban, calculadora, logística, programação, integrações, relatório de faturamento).
+- **Entrada nova:** só para alimentar o que o LogHub não recebe sozinho (Entradas e Cadastro da conta).
+- **Visão da conta:** segue o painel de Key Account (Arco, Somos, Moderna), com o admin dele no Cadastro da conta.
 
-- `#/comercial/mesa` — Mesa do dia (substitui a tela inicial do Integrador)
-- `#/comercial/entrada` — Caixa de entrada do cliente (chamados, Cotarys, pedidos por e-mail)
-- `#/comercial/orcamentos/novo` — caminhos do orçamento: calculadora do LogHub, planilha do cliente, calculadora do cliente, tabela do cliente, sem preço ainda
-- `#/comercial/orcamentos/61` — item da Arco com preço da calculadora do cliente, versões e validação
-- `#/comercial/orcamentos/58` — item da Moderna com rodadas de negociação
-- `#/comercial/orcamentos/59` — item do Cotarys com prazo no PCP, doação e risco sacado
-- `#/comercial/orcamentos/grupos/GRUPO-27` — fechamento em lote da Moderna
-- `#/comercial/pedidos` — pedidos do cliente com linhas, saldo e NF do Datasul
-- `#/key-accounts/visao` — visão da conta
-- `#/key-accounts/pcp-cliente` — PCP da Arco (fotos, baseline × real, previsão)
-- `#/financeiro/forecast?aba=fontes` — fontes do forecast lidas no LogHub
+A tela inicial traz o mapa "onde cada tela do Integrador fica no LogHub" e o que deixa de existir.
 
 ## Rodar
 
