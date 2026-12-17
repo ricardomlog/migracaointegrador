@@ -1,0 +1,13 @@
+{
+  "name": "migracaointegrador",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Protótipo navegável do LogHub com as telas da migração do Integrador (Key Accounts Arco, Somos e Moderna)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
