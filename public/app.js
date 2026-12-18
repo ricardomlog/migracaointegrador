@@ -205,7 +205,7 @@
     'Simulados': [{ cliente: 'Rede de Ensino Exemplo', meses: { '2027-02': 96000, '2027-03': 96000 } }],
   };
   const AGORA = new Date(), MES_ATUAL = String(AGORA.getMonth() + 1).padStart(2, '0'), ANO_ATUAL = String(AGORA.getFullYear());
-  const S = { bpF: { seg: '', tec: '', st: '', resp: '' }, hArea: '', modMenu: false, setor: 'EZPAY', ano: 2027, kCli: '', kDeM: MES_ATUAL, kDeA: ANO_ATUAL, kAteM: MES_ATUAL, kAteA: ANO_ATUAL, pv: 'kanban', kv: null, kTab: 'orcado', perfil: 'comercial', cTab: 'comercial', cCod: '', cOpen: {}, cArq: false, perm: 'usuario' };
+  const S = { fcSem: 'S51', fcSeg: null, fcAno: 2026, fcAte: 11, bpF: { seg: '', tec: '', st: '', resp: '' }, hArea: '', modMenu: false, setor: 'EZPAY', ano: 2027, kCli: '', kDeM: MES_ATUAL, kDeA: ANO_ATUAL, kAteM: MES_ATUAL, kAteA: ANO_ATUAL, pv: 'kanban', kv: null, kTab: 'orcado', perfil: 'comercial', cTab: 'comercial', cCod: '', cOpen: {}, cArq: false, perm: 'usuario' };
 
   // ---------- peças ----------
   const tag = t => t ? `<span class="tag-new tag-${t === 'novo' ? 'nov' : 'int'}">${t}</span>` : '';
@@ -231,7 +231,7 @@
       'novo', 'sep', ['orcamentos', 'Orçamentos', 'file', 'muda'], ['pedido-de-venda', 'Pedido de venda', 'cart', 'novo'],
       'g:Acompanhamento', ['kanban', 'Kanban', 'kanban', 'muda'], ['previsao', 'Previsão', 'calendar', 'novo', 'sub'], ['a-performar', 'A performar', 'calendar', 'novo', 'sub sub2'],
       'g:Entradas sem orçamento', ['contratos', 'Contratos', 'file', 'novo'],
-      'g:Planejamento', ['bp', 'BP', 'chart', 'novo'],
+      'g:Planejamento', ['forecast', 'Forecast', 'chart', 'novo'], ['forecast-ano', 'Ano', 'calendar', 'novo', 'sub'], ['bp', 'BP', 'chart', 'novo', 'sub'],
       'sep', ['clientes', 'Clientes', 'users', 'muda']] },
     admin: { nome: 'Administração', icon: 'shield', desc: 'Usuários, permissões, integrações, laminações, logística, papéis e calculadora digital.', nav: [
       ['usuarios', 'Usuários', 'users'], ['permissoes', 'Permissões', 'key'], ['integracoes', 'Integrações', 'plug'], ['laminacoes', 'Laminações', 'layers'], ['logistica', 'Logística', 'truck'],
@@ -650,7 +650,7 @@
     const row = l => { const c = cli(l.cliente); const cr = sum(cartL(l, C)), r = sum(l.rev);
       return `<tr class="${l.resumo ? 'bp-resumo' : 'click'}" ${l.resumo ? '' : `data-act="bp-edit" data-id="${l.id}"`}><td>${c ? `<a href="#/comercial/clientes/${c.cod}"><b>${esc(l.cliente)}</b></a>` : `<b>${esc(lNome(l))}</b>`}<div class="sm muted">${c ? c.cod + ' · ' : ''}${BP_SEG[l.tec]} · ${l.classe}</div>${l.com ? `<div class="sm bp-com">${esc(l.com)}</div>` : ''}</td><td>${l.tec}</td><td>${esc(lResp(l))}</td><td>${l.resumo ? '<span class="muted sm">resumo</span>' : l.status === 'Revisado' ? badge('Revisado', 'good') : badge('Pendente', 'warn')}</td>
         <td class="num">${r0(sum(l.base))}${Math.abs(l.fy - sum(l.base)) > 1 ? `<div class="sm muted">FY ${r0(l.fy)}</div>` : ''}</td><td class="num"><b>${r0(r)}</b></td><td class="num">${varCell(sum(l.base), r)}</td><td class="num">${l.resumo || desafio(l) ? '<span class="muted">—</span>' : `${r0(cr)}<div class="sm muted">${r ? nf(cr / r * 100, 0) : 0}%${pipeL(l, C) ? ` · +${r0(pipeL(l, C))} em negociação` : ''}</div>`}</td></tr>`; };
-    return head('BP', `Business plan de ${BP_ANO} por cliente e tecnologia`, `<select class="input" style="width:110px"><option>${BP_ANO}</option><option disabled>${BP_ANO + 1} (sem BP)</option></select><button class="btn" data-act="bp-nova">+ Incluir linha</button><button class="btn">Exportar</button>`) +
+    return fcTabs('bp') + head('BP', `Business plan de ${BP_ANO} por cliente e tecnologia`, `<select class="input" style="width:110px"><option>${BP_ANO}</option><option disabled>${BP_ANO + 1} (sem BP)</option></select><button class="btn" data-act="bp-nova">+ Incluir linha</button><button class="btn">Exportar</button>`) +
       note(`<b>Novo, vindo do Integrador:</b> cada linha é <b>cliente × tecnologia</b>, com o cliente do cadastro do LogHub (o responsável vem de lá, e o segmento sai da tecnologia). A <b>base</b> é o faturamento de ${BP_ANO - 1} lido do Datasul, sem planilha. A coluna <b>Carteira</b> é o que já entrou no LogHub para ${BP_ANO}: confirmados pela data prevista, contratos por mês e faturados. A tecnologia do orçamento sai da máquina escolhida na etapa 2 (offset = Plana).`) +
       kpis([
         `<div class="stat"><div class="k2">Meta BP ${BP_ANO} <a class="right sm" data-act="bp-meta" style="cursor:pointer">alterar</a></div><div class="v">${r0(BP.meta)}</div><div class="pbar"><i style="width:${Math.min(100, rev / BP.meta * 100)}%"></i></div><div class="d">${nf(rev / BP.meta * 100, 0)}% coberto pelo revisado · faltam ${r0(Math.max(0, BP.meta - rev))}</div></div>`,
@@ -687,6 +687,153 @@
   const bpNum = v => Number(String(v).replace(/\./g, '').replace(',', '.')) || 0;
   const bpRead = () => [...document.querySelectorAll('[data-bpm]')].map(i => bpNum(i.value));
   const bpWrite = arr => { document.querySelectorAll('[data-bpm]').forEach((inp, i) => inp.value = nf(arr[i], 0)); $('#bp-tot').textContent = r0(sum(arr)); };
+
+  // ================= FORECAST: semana e ano =================
+  // No LogHub o forecast não é digitado: sai das entradas. Forecast do mês = faturado no mês (Datasul) + confirmados
+  // com data prevista no mês (pedido de venda) + contratos do mês + lançamentos à mão (exceção, com motivo).
+  // Publicar a semana congela esse número para comparar com a semana anterior e mandar ao CG.
+  const FC_MES = '2026-12';
+  const FC_SEMANAS = [{ id: 'S50', de: '07/12/2026', ate: '13/12/2026' }, { id: 'S51', de: '14/12/2026', ate: '20/12/2026' }];
+  const SEGS = ['Editorial', 'Transacional', 'EZPAY', 'Provas e Concursos'];
+  const segCli = nome => { const c = cli(nome); return c && info(c).grupo ? info(c).grupo : nome; };
+  // BP 2026 (o plano do ano corrente) por mês, e dezembro por segmento
+  const BP26 = [21403647, 27610764, 14965060, 19136654, 17790660, 16939087, 12698485, 16603420, 24300327, 30409134, 26160801, 10817013];
+  const BP26_DEZ_SEG = { Editorial: 7970254, Transacional: 1867000, EZPAY: 979759, 'Provas e Concursos': 0 };
+  // Lançamentos à mão: o que ainda não entrou como orçamento ou contrato, sempre com motivo
+  const LANC = [{ id: 1, cliente: 'Editora Littere', tec: 'Plana', mes: '2026-12', valor: 571442, motivo: 'Pedido recebido por e-mail; orçamento ainda não lançado no LogHub', quem: 'Ricardo Mattos', em: '15/12/2026' }];
+  // Resumo das demais linhas (fora dos clientes do protótipo), para os totais baterem com a reunião da S51
+  const FC_REF = { S51: { 'Digital': 8034036, 'Plana': 7505099, 'Transacional': 1888053, 'EzPay': 943616 }, S50: { 'Digital': 7231811, 'Plana': 6752082, 'Transacional': 1888053, 'EzPay': 943616 }, FAT: { 'Digital': 4607305, 'Plana': 2374694, 'Transacional': 1075924, 'EzPay': 154667 }, SEM_LINHA: 10953 };
+  // Entradas do mês, por cliente × tecnologia, separadas pela origem
+  function fcEntradas(mes) {
+    const out = [];
+    allSkus().forEach(({ p, s }) => {
+      if (s.etapa === 'faturado' && s.emissao && mkey(d(s.emissao)) === mes) out.push({ cliente: p.cliente, tec: tecDoSku(s), origem: 'Faturado', valor: s.valor, fat: s.valor, ref: p.num, orc: s.orc, desc: s.desc });
+      if (s.etapa === 'confirmado' && s.previsto && mkey(d(s.previsto)) === mes) out.push({ cliente: p.cliente, tec: tecDoSku(s), origem: 'Confirmado', valor: s.valor, fat: 0, ref: p.num, orc: s.orc, desc: s.desc, previsto: s.previsto });
+    });
+    Object.entries(CONTRATOS).forEach(([setor, lst]) => { const t = SETOR_TEC[setor]; if (t) lst.forEach(c => { const v = c.meses[mes]; if (v) out.push({ cliente: c.cliente, tec: t, origem: 'Contrato', valor: v, fat: 0, ref: setor, desc: `Contrato ${setor}` }); }); });
+    LANC.filter(l => l.mes === mes).forEach(l => out.push({ cliente: l.cliente, tec: l.tec, origem: 'Lançado à mão', valor: l.valor, fat: 0, ref: 'L' + l.id, desc: l.motivo }));
+    return out;
+  }
+  // Forecast por chave cliente|tecnologia; o resumo das demais linhas é fixo (calculado uma vez, na carga)
+  function fcProto(mes) { const m = {}; fcEntradas(mes).forEach(e => { const k = `${e.cliente}|${e.tec}`; const x = m[k] = m[k] || { f: 0, fat: 0 }; x.f += e.valor; x.fat += e.fat; }); return m; }
+  const somaTec = (m, t, f) => sum(Object.entries(m).filter(([k]) => k.endsWith('|' + t)).map(([, x]) => typeof x === 'number' ? x : x[f]));
+  const FC_DEM = {}, FC_DEM_FAT = {};
+  { const m0 = fcProto(FC_MES); Object.keys(FC_REF.S51).forEach(t => { FC_DEM[t] = Math.max(0, FC_REF.S51[t] - somaTec(m0, t, 'f')); FC_DEM_FAT[t] = Math.max(0, FC_REF.FAT[t] - somaTec(m0, t, 'fat')); }); }
+  function fcMapa(mes) { const m = fcProto(mes); if (mes === FC_MES) Object.keys(FC_DEM).forEach(t => m[`__demais|${t}`] = { f: FC_DEM[t], fat: FC_DEM_FAT[t] }); return m; }
+  // Semanas publicadas: S50 congelada; S51 fica em rascunho até publicar
+  const FC_PUB = { S50: null, S51: null };
+  { const m = fcProto(FC_MES); const s50 = {}; Object.entries(m).forEach(([k, x]) => s50[k] = x.f);
+    // na S50 o Araribá 8º ano ainda era executivo e a Littere não tinha lançamento
+    s50['Editora Moderna|Plana'] = Math.max(0, (s50['Editora Moderna|Plana'] || 0) - 88410); delete s50['Editora Littere|Plana'];
+    Object.keys(FC_REF.S50).forEach(t => s50[`__demais|${t}`] = Math.max(0, FC_REF.S50[t] - somaTec(s50, t)));
+    FC_PUB.S50 = { em: '11/12/2026 17:40', por: 'Ricardo Mattos', mapa: s50 }; }
+  const fcSegOf = k => BP_SEG[k.split('|')[1]];
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  const regra = (titulo, itens) => `<details class="regra"><summary>${ic('file')} ${titulo}</summary><ul>${itens.map(i => `<li>${i}</li>`).join('')}</ul></details>`;
+  const fcTabs = at => `<div class="tabs" style="margin-bottom:14px">${[['forecast', 'Semana'], ['forecast-ano', 'Ano'], ['bp', 'BP']].map(([k, t]) => `<a class="${k === at ? 'on' : ''}" href="#/comercial/${k}">${t}</a>`).join('')}</div>`;
+
+  function forecastSemana() {
+    const sem = S.fcSem || 'S51'; const w = FC_SEMANAS.find(x => x.id === sem); const prevId = sem === 'S51' ? 'S50' : null;
+    const vivo = fcMapa(FC_MES); const pub = FC_PUB[sem];
+    const atual = pub ? pub.mapa : Object.fromEntries(Object.entries(vivo).map(([k, x]) => [k, x.f]));
+    const ant = prevId && FC_PUB[prevId] ? FC_PUB[prevId].mapa : null;
+    const fatK = Object.fromEntries(Object.entries(vivo).map(([k, x]) => [k, x.fat]));
+    const tF = sum(Object.values(atual)), tA = ant ? sum(Object.values(ant)) : 0, tFat = sum(Object.values(fatK)) + FC_REF.SEM_LINHA, tBP = sum(Object.values(BP26_DEZ_SEG));
+    const ent = fcEntradas(FC_MES);
+    const comp = o => sum(ent.filter(e => e.origem === o).map(e => e.valor));
+    const ini = d(w.de), fim = d(w.ate);
+    const pcpSem = allSkus().filter(({ s }) => ['executivo', 'confirmado', 'faturado'].includes(s.etapa) && s.pcp && isDate(s.pcp.data) && d(s.pcp.data) >= ini && d(s.pcp.data) <= fim);
+    const PCP_DEMAIS = 622814 - sum(pcpSem.map(x => x.s.valor));
+    const tPcp = sum(pcpSem.map(x => x.s.valor)) + Math.max(0, PCP_DEMAIS);
+    const segRow = sg => { const ks = Object.keys({ ...atual, ...(ant || {}) }).filter(k => fcSegOf(k) === sg); const f = sum(ks.map(k => atual[k] || 0)), a = ant ? sum(ks.map(k => ant[k] || 0)) : 0, ft = sum(ks.map(k => fatK[k] || 0)), bp = BP26_DEZ_SEG[sg] || 0;
+      const temMao = ent.some(e => e.origem === 'Lançado à mão' && BP_SEG[e.tec] === sg);
+      const sub = sg === 'Editorial' ? ['Digital', 'Plana'].map(t => { const kt = ks.filter(k => k.endsWith('|' + t)); return `<tr class="sub" data-act="fc-seg" data-t="${t}"><td style="padding-left:28px">Impressão ${t}</td><td></td><td class="num c-blue">${r0(sum(kt.map(k => atual[k] || 0)))}</td><td></td><td></td><td class="num c-good">${r0(sum(kt.map(k => fatK[k] || 0)))}</td><td class="num">${pct(sum(kt.map(k => fatK[k] || 0)), sum(kt.map(k => atual[k] || 0)))}</td><td></td></tr>`; }).join('') : '';
+      return `<tr class="click" data-act="fc-seg" data-s="${sg}"><td><b>${sg}</b>${temMao ? ' <span class="sm muted">inclui lançado à mão</span>' : ''}</td><td class="num muted">${ant ? r0(a) : '–'}</td><td class="num c-blue"><b>${r0(f)}</b></td><td class="num">${r0(bp)}</td><td class="num"><b>${pct(f, bp)}</b></td><td class="num c-good">${r0(ft)}</td><td class="num">${pct(ft, f)}</td><td class="num">${sg === 'Editorial' ? r0(tPcp) : '–'}</td></tr>${sub}`; };
+    // pendentes do mês: forecast − faturado, por cliente ou grupo
+    const pend = {}; Object.entries(atual).forEach(([k, v]) => { const [c, t] = k.split('|'); if (c === '__demais') return; const g = segCli(c); const x = pend[g] = pend[g] || { g, grupo: g !== c, segs: new Set(), f: 0, fat: 0, refs: new Set() }; x.f += v; x.fat += fatK[k] || 0; x.segs.add(BP_SEG[t]); });
+    ent.forEach(e => { const x = pend[segCli(e.cliente)]; if (x && e.ref && /^\d{4}-/.test(e.ref)) x.refs.add(e.ref); });
+    const pendL = Object.values(pend).map(x => ({ ...x, saldo: x.f - x.fat })).filter(x => x.saldo > 0).sort((a, b) => b.saldo - a.saldo);
+    const demaisPend = sum(Object.entries(atual).filter(([k]) => k.startsWith('__')).map(([k, v]) => v - (fatK[k] || 0)));
+    // negócios na mesa: orçamentos e executivos em aberto, pelo mês esperado (data do PCP); não entram no forecast
+    const mesa = { 'Dezembro': [], 'Janeiro': [], 'Data já passou (ainda em aberto)': [], 'Sem data prevista': [] };
+    allSkus().filter(({ s }) => s.etapa === 'orcado' || s.etapa === 'executivo').forEach(({ p, s }) => { const dt = s.pcp && isDate(s.pcp.data) ? d(s.pcp.data) : null; const k = !dt ? 'Sem data prevista' : dt < HOJE ? 'Data já passou (ainda em aberto)' : mkey(dt) === FC_MES ? 'Dezembro' : mkey(dt) === '2027-01' ? 'Janeiro' : 'Sem data prevista'; mesa[k].push({ p, s }); });
+    // mudou desde a semana anterior
+    const mud = ant ? Object.keys({ ...atual, ...ant }).map(k => ({ k, a: ant[k] || 0, b: atual[k] || 0 })).filter(x => Math.abs(x.b - x.a) > 1).sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a)) : [];
+    const nomeK = k => { const [c, t] = k.split('|'); return c === '__demais' ? `Demais clientes (resumo)` : c; };
+    const linkCli = c => { const o = cli(c); return o ? `<a href="#/comercial/clientes/${o.cod}">${esc(c)}</a>` : esc(c); };
+    return fcTabs('forecast') + head('Forecast', `Dezembro de 2026 · semana ${sem.slice(1)}, de ${w.de.slice(0, 5)} a ${w.ate.slice(0, 5)} · como a reunião vê o mês`,
+      `<select class="input" style="width:170px"><option>dezembro de 2026</option></select><select class="input" data-fcsem style="width:170px">${FC_SEMANAS.map(x => `<option value="${x.id}" ${x.id === sem ? 'selected' : ''}>${x.id} · ${x.de.slice(0, 5)} a ${x.ate.slice(0, 5)}</option>`).join('')}</select>${pub ? badge(`${sem} publicada`, 'good') : badge(`${sem} em rascunho`, 'warn')}<button class="btn" data-act="fc-lanc">+ Lançamento</button>${pub ? '' : `<button class="btn primary" data-act="fc-pub" data-s="${sem}">Publicar ${sem}</button>`}<button class="btn">CG e e-mail</button>`) +
+      note(`<b>Muda:</b> no Integrador o forecast vinha de planilha. Aqui ele é <b>calculado das entradas do LogHub</b>: faturado no mês (Datasul) + confirmados com data prevista no mês (pedido de venda) + contratos do mês + lançamentos à mão, que ficam como exceção, com motivo. ${pub ? `A ${sem} foi publicada em ${pub.em} por ${pub.por}: o número ficou congelado.` : `Enquanto a ${sem} não é publicada, o número acompanha as entradas em tempo real; publicar congela a semana para a reunião e para comparar com a próxima.`}`) +
+      kpis([kpi('BP do mês', r0(tBP), 'plano do ano para dezembro · <a href="#/comercial/forecast-ano">ver ano</a>'), kpi(`Forecast ${sem}`, r0(tF), ant ? `${prevId}: ${r0(tA)} (<span class="${tF >= tA ? 'c-good' : 'c-bad'}">${tF >= tA ? '+' : '-'}${r0(Math.abs(tF - tA))}</span>)` : '', 'c-blue'), kpi('Faturado no mês', r0(tFat), `${pct(tFat, tF)} do forecast · ${r0(FC_REF.SEM_LINHA)} sem linha no BP`, 'c-good'), kpi('Previsão da semana (PCP)', r0(tPcp), 'o que o PCP programou para a semana; não muda o forecast')]) +
+      `<div class="card"><h2>De onde vem o forecast ${sem} ${tag('novo')}</h2><p class="sub">Cada real do forecast tem origem no LogHub.</p><div class="compbar" style="height:26px">${[['Faturado', comp('Faturado'), '#2e9e5b'], ['Confirmado a faturar', comp('Confirmado'), '#e0a43a'], ['Contratos', comp('Contrato'), '#5b3a8f'], ['Lançado à mão', comp('Lançado à mão'), '#c0392b'], ['Demais clientes (resumo)', tF - comp('Faturado') - comp('Confirmado') - comp('Contrato') - comp('Lançado à mão'), '#c9ced4']].map(([k, v, c]) => `<i style="flex:${Math.max(v, 0)};background:${c}" title="${k}: ${r0(v)}"></i>`).join('')}</div>
+        <div class="legend-dots" style="flex-wrap:wrap">${[['Faturado (Datasul)', comp('Faturado'), '#2e9e5b', '#/comercial/faturados'], ['Confirmado a faturar no mês', comp('Confirmado'), '#e0a43a', '#/comercial/previsao?m=2026-12'], ['Contratos do mês', comp('Contrato'), '#5b3a8f', '#/comercial/contratos'], ['Lançado à mão', comp('Lançado à mão'), '#c0392b', ''], ['Demais clientes (resumo)', tF - comp('Faturado') - comp('Confirmado') - comp('Contrato') - comp('Lançado à mão'), '#c9ced4', '']].map(([k, v, c, h]) => `<span><i class="sd" style="background:${c}"></i>${h ? `<a href="${h}">${k}</a>` : k}: <b>${r0(v)}</b></span>`).join('')}</div>
+        ${LANC.length ? `<div class="hold" style="margin-top:10px">Lançado à mão: ${LANC.map(l => `${esc(l.cliente)} · ${l.tec} · ${r0(l.valor)}: ${esc(l.motivo)} (${esc(l.quem)}, ${l.em}) <button class="btn sm ghost" data-act="fc-lanc-del" data-id="${l.id}">Remover</button>`).join('<br>')}</div>` : ''}</div>
+      <div class="card"><h2>Por segmento <span class="sm muted" style="font-weight:400">clique no segmento ou na tecnologia para ver os clientes</span></h2>
+        ${table(['Segmento', { t: `Forecast ${prevId || ''}`, num: 1 }, { t: `Forecast ${sem}`, num: 1 }, { t: 'BP', num: 1 }, { t: '% F × BP', num: 1 }, { t: 'Faturado', num: 1 }, { t: '% Fat × F', num: 1 }, { t: 'Previsão semana', num: 1 }], SEGS.map(segRow).concat(`<tr class="sub"><td>Sem linha no BP</td><td></td><td></td><td></td><td></td><td class="num c-good">${r0(FC_REF.SEM_LINHA)}</td><td></td><td></td></tr><tr><td><b>Total</b></td><td class="num">${ant ? r0(tA) : '–'}</td><td class="num"><b>${r0(tF)}</b></td><td class="num"><b>${r0(tBP)}</b></td><td class="num"><b>${pct(tF, tBP)}</b></td><td class="num c-good"><b>${r0(tFat)}</b></td><td class="num"><b>${pct(tFat, tF)}</b></td><td class="num"><b>${r0(tPcp)}</b></td></tr>`))}
+        ${S.fcSeg ? (() => { const ks = Object.keys(atual).filter(k => S.fcSeg.t ? k.endsWith('|' + S.fcSeg.t) : fcSegOf(k) === S.fcSeg.s); return `<div class="card" style="margin:14px 0 0;background:#fafafa"><div class="card-head"><h2 style="font-size:15px">${S.fcSeg.t ? 'Impressão ' + S.fcSeg.t : S.fcSeg.s}: clientes</h2><button class="btn sm ghost" data-act="fc-seg-x">Fechar</button></div>${table(['Cliente', 'Tecnologia', { t: 'Forecast', num: 1 }, { t: 'Faturado', num: 1 }, { t: 'Saldo', num: 1 }, 'Origem'], ks.sort((a, b) => (atual[b] || 0) - (atual[a] || 0)).map(k => { const [c, t] = k.split('|'); return `<tr><td>${c === '__demais' ? '<i class="muted">Demais clientes (resumo)</i>' : linkCli(c)}</td><td>${t}</td><td class="num">${r0(atual[k] || 0)}</td><td class="num c-good">${r0(fatK[k] || 0)}</td><td class="num">${r0((atual[k] || 0) - (fatK[k] || 0))}</td><td class="sm">${[...new Set(ent.filter(e => `${e.cliente}|${e.tec}` === k).map(e => e.origem))].join(', ') || '<span class="muted">resumo</span>'}</td></tr>`; }))}</div>`; })() : ''}
+        <p class="sm muted" style="margin:8px 0 0">${ant ? `${prevId}: publicada em ${FC_PUB[prevId].em} por ${FC_PUB[prevId].por}.` : ''} BP do mês: plano de 2026 por segmento.</p></div>
+      <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div class="card"><div class="card-head"><div><h2>Pendentes do mês</h2><p class="sub" style="margin:0">forecast − faturado, por cliente ou grupo econômico do cadastro</p></div></div>
+          ${table(['Cliente / grupo', { t: 'Saldo a faturar', num: 1 }], pendL.map(x => `<tr><td><b>${esc(x.g)}</b>${x.grupo ? ' ' + badge('grupo', 'gray') : ''}<div class="sm muted">${[...x.segs].join(', ')} · forecast ${r0(x.f)} · faturado ${r0(x.fat)}${x.refs.size ? ` · ${[...x.refs].map(r => `<a href="#/comercial/pedido-de-venda/${r}">${r}</a>`).join(', ')}` : ''}</div></td><td class="num"><b>${r0(x.saldo)}</b></td></tr>`).concat(`<tr><td><i class="muted">Demais clientes (resumo)</i></td><td class="num">${r0(demaisPend)}</td></tr><tr><td><b>Total</b></td><td class="num"><b>${r0(sum(pendL.map(x => x.saldo)) + demaisPend)}</b></td></tr>`))}</div>
+        <div class="card"><div class="card-head"><div><h2>Previsão da ${sem} (PCP)</h2><p class="sub" style="margin:0">${w.de.slice(0, 5)} a ${w.ate.slice(0, 5)} · SKUs com data do PCP na semana</p></div></div>
+          ${table(['Cliente', 'Tecnologia', { t: 'Já faturado', num: 1 }, { t: 'Previsto', num: 1 }], pcpSem.map(({ p, s }) => `<tr><td>${linkCli(p.cliente)}<div class="sm muted"><a href="#/comercial/orcamentos/${s.orc}">${s.orc}</a> · ${esc(s.desc)} · ${esc(s.pcp.maq)}</div></td><td>${tecDoSku(s)}</td><td class="num">${s.etapa === 'faturado' ? r0(s.valor) : '–'}</td><td class="num">${r0(s.valor)}</td></tr>`).concat(PCP_DEMAIS > 0 ? [`<tr><td><i class="muted">Demais clientes (resumo)</i></td><td></td><td></td><td class="num">${r0(PCP_DEMAIS)}</td></tr>`] : []))}
+          <p class="sm muted" style="margin:8px 0 0">O cliente vem do cadastro, pelo pedido: some o "#N/A" da planilha do PCP.</p></div></div>
+      <div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">
+        <div class="card"><div class="card-head"><div><h2>Negócios na mesa</h2><p class="sub" style="margin:0">orçamentos e executivos em aberto; podem fechar no mês ou no seguinte e não entram no forecast</p></div><a class="btn sm" href="#/comercial/orcamentos">Orçamentos</a></div>
+          ${table(['Quando', { t: 'Valor', num: 1 }], Object.entries(mesa).map(([k, arr]) => `<tr><td><b>${k}</b> <span class="sm muted">${new Set(arr.map(x => x.p.cliente)).size} cliente(s)</span>${arr.length ? `<div class="sm muted">${arr.slice(0, 4).map(x => `<a href="#/comercial/orcamentos/${x.s.orc}">${x.s.orc}</a> ${esc(x.p.cliente)}`).join(' · ')}${arr.length > 4 ? ' …' : ''}</div>` : ''}</td><td class="num">${r0(sum(arr.map(x => x.s.valor)))}</td></tr>`))}
+          <p class="sm muted" style="margin:8px 0 0">A data vem do PCP no executivo; orçamento sem executivo fica em "sem data prevista".</p></div>
+        <div class="card"><div class="card-head"><h2>Mudou desde a ${prevId || '–'}</h2><span class="sm muted">${mud.length} linhas</span></div>
+          ${ant ? table(['Cliente', { t: 'Mudança', num: 1 }], mud.slice(0, 10).map(x => `<tr><td><b>${esc(nomeK(x.k))}</b><div class="sm muted">Impressão ${x.k.split('|')[1]} · ${fcSegOf(x.k)}</div></td><td class="num"><span class="sm muted">${r0(x.a)} → ${r0(x.b)}</span> <b class="${x.b > x.a ? 'c-good' : 'c-bad'}">${x.b > x.a ? '+' : '-'}${r0(Math.abs(x.b - x.a))}</b></td></tr>`)) : '<div class="muted">Primeira semana do mês.</div>'}</div></div>` +
+      regra('Regra de cálculo (para o desenvolvimento)', [
+        '<b>Forecast do mês</b> por cliente × tecnologia = Σ faturado no mês (NF do Datasul cruzada com a OP) + Σ SKUs confirmados com data prevista no mês + Σ contratos do mês + Σ lançamentos à mão do mês.',
+        '<b>Tecnologia</b> do SKU = tecnologia da máquina escolhida na etapa 2 do orçamento (offset → Plana; digital → Digital). Contrato: EZPAY → EzPay, Transacional → Transacional, Simulados → Provas e Concursos. <b>Segmento</b> sai da tecnologia.',
+        '<b>Publicar semana</b> grava um retrato (semana, cliente, tecnologia, valor, quem, quando). "Forecast S50", "Mudou desde a S50" e a tabela do Ano leem esses retratos; o rascunho é sempre o cálculo ao vivo.',
+        '<b>Faturado no mês</b> = NFs do Datasul com emissão no mês. NF de cliente × tecnologia sem linha no BP aparece em "Sem linha no BP".',
+        '<b>Previsão da semana (PCP)</b> = SKUs em executivo, confirmado ou faturado com data do PCP dentro da semana. Não altera o forecast.',
+        '<b>Pendentes</b> = forecast − faturado, somado pelo grupo econômico do cadastro do cliente.',
+        '<b>Negócios na mesa</b> = SKUs em orçado ou executivo, agrupados pelo mês da data do PCP. Não entram no forecast.',
+        '<b>Lançamento à mão</b>: cliente, tecnologia, mês, valor e motivo obrigatórios; some quando o pedido real entra (o comercial remove ou o sistema sugere ao achar orçamento do mesmo cliente × tecnologia no mês).']);
+  }
+
+  // Ano: BP × forecast publicado × realizado, mês a mês e acumulado
+  const ANO26 = { fc: [17626681, 21226858, 20012340, 26665823, 22722117, 20809162, 18190712, 16020710, 25540393, 35951405, 29210513, null], fcSem: [null, null, null, null, null, null, null, null, null, 'S44', 'S49', 'S51'],
+    real: [21137957, 22132997, 20677585, 27650876, 21676437, 21594722, 19031717, 15564546, 22565465, 33095160, 28807497, null],
+    ebBP: [1442423, 4769966, -491895, 887175, 1589338, 246444, -1894185, -518078, 2953694, 4802470, null, null], ebR: [2550184, 383783, 1240659, 3164812, 2133974, 1087662, -230876, -153008, 1202426, 5576554, null, null] };
+  function forecastAno() {
+    const ano = S.fcAno || 2026; const ate = S.fcAte ?? 11;
+    let bp, fc, real, ebB = Array(12).fill(null), ebR = Array(12).fill(null), fonte, fsem;
+    if (ano === 2026) { const sem = forecastSemanaTotais(); bp = BP26; fc = ANO26.fc.map((v, i) => i === 11 ? sem.f : v); real = ANO26.real.map((v, i) => i === 11 ? sem.fat : v); ebB = ANO26.ebBP; ebR = ANO26.ebR; fsem = ANO26.fcSem.map((v, i) => i === 11 ? sem.sem : v); fonte = i => i < 11 ? 'Datasul' : 'Datasul + LogHub'; }
+    else { const C = carteira(); bp = MES.map((_, i) => sum(BP.linhas.map(l => l.rev[i]))); fc = MES.map((_, i) => sum(BP.linhas.map(l => cartL(l, C)[i]))); real = MES.map(() => 0); fsem = Array(12).fill('carteira'); fonte = () => 'carteira'; }
+    const ytd = a => sum(a.slice(0, ate + 1).map(v => v || 0));
+    const ebMes = ebR.map(v => v != null); const ultEb = ebMes.lastIndexOf(true);
+    const ebYb = sum(ebB.slice(0, Math.min(ate, ultEb) + 1).map(v => v || 0)), ebYr = sum(ebR.slice(0, Math.min(ate, ultEb) + 1).map(v => v || 0)), rYeb = sum(real.slice(0, Math.min(ate, ultEb) + 1).map(v => v || 0)), bYeb = sum(bp.slice(0, Math.min(ate, ultEb) + 1));
+    const W = 1040, H = 230, pad = 44, top = 10, bot = 28, mx = Math.max(...bp, ...fc.map(v => v || 0), ...real.map(v => v || 0)) * 1.1, gw = (W - pad) / 12, y = v => top + (H - top - bot) * (1 - v / mx);
+    let g = ''; for (let v = 0; v <= mx; v += 1e7) g += `<line x1="${pad}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${pad - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#888">${v / 1e6} mi</text>`;
+    MES.forEach((m, i) => { const x0 = pad + gw * i + gw * .2, bw = gw * .28; g += `<rect class="${i === ate ? 'on' : ''}" data-act="fc-ate" data-i="${i}" x="${pad + gw * i + 2}" y="${top}" width="${gw - 4}" height="${H - top - bot}" fill="${i === ate ? '#eef5fb' : 'transparent'}" style="cursor:pointer"/>`;
+      g += `<rect x="${x0}" y="${y(bp[i])}" width="${bw}" height="${y(0) - y(bp[i])}" fill="#9aa3ad" rx="2" pointer-events="none"/>`;
+      if (real[i]) g += `<rect x="${x0 + bw + 3}" y="${y(real[i])}" width="${bw}" height="${y(0) - y(real[i])}" fill="#2e9e5b" rx="2" pointer-events="none"/>`;
+      g += `<text x="${pad + gw * i + gw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#666" pointer-events="none">${m[0].toUpperCase() + m.slice(1)}</text>`; });
+    const pts = fc.map((v, i) => v == null ? null : `${pad + gw * i + gw / 2},${y(v)}`).filter(Boolean).join(' ');
+    g += `<polyline points="${pts}" fill="none" stroke="#1d6fb8" stroke-width="2.5" pointer-events="none"/>` + fc.map((v, i) => v == null ? '' : `<circle cx="${pad + gw * i + gw / 2}" cy="${y(v)}" r="3.5" fill="#1d6fb8" pointer-events="none"/>`).join('');
+    const rows = MES.map((m, i) => `<tr class="${i === ate ? 'cur-row' : ''}"><td><b>${MESL[i][0].toUpperCase() + MESL[i].slice(1)}</b></td><td class="num">${r0(bp[i])}</td><td class="num">${ebB[i] != null ? `${r0(ebB[i])}<div class="sm muted">margem ${nf(ebB[i] / bp[i] * 100, 1)}%</div>` : '–'}</td><td class="num">${fc[i] != null ? r0(fc[i]) : '–'}${fsem[i] ? `<span class="sm muted"> ${fsem[i] === 'carteira' ? '' : fsem[i]}</span>` : ''}</td><td class="num">${real[i] ? r0(real[i]) : '–'}</td><td class="num">${ebR[i] != null ? `${r0(ebR[i])}<div class="sm muted">margem ${nf(ebR[i] / real[i] * 100, 1)}%</div>` : (real[i] ? '<span class="sm muted">aguardando Financeiro</span>' : '–')}</td><td class="num">${ebR[i] != null && ebB[i] ? pct(ebR[i], ebB[i]) : '–'}</td><td class="num">${real[i] ? pct(real[i], bp[i]) : '–'}</td><td class="num">${real[i] && fc[i] ? pct(real[i], fc[i]) : '–'}</td><td class="num">${real[i] ? r0(sum(real.slice(0, i + 1).map(v => v || 0))) : '–'}</td></tr>`);
+    return fcTabs('forecast-ano') + head('Forecast', `${ano} · BP, forecast publicado e realizado, mês a mês e acumulado`, `<select class="input" data-fcano style="width:110px"><option ${ano === 2026 ? 'selected' : ''}>2026</option><option ${ano === 2027 ? 'selected' : ''}>2027</option></select><select class="input" data-fcate style="width:170px">${MESL.map((m, i) => `<option value="${i}" ${i === ate ? 'selected' : ''}>até ${m}</option>`).join('')}</select><button class="btn">Exportar</button>`) +
+      note(`<b>Muda:</b> o <b>BP</b> vem da tela BP (${ano === 2027 ? 'revisado de 2027' : 'plano de 2026'}); o <b>forecast</b> de cada mês é a última semana publicada no mês (${ano === 2027 ? 'em 2027, por enquanto, a carteira já no LogHub' : 'dezembro é a semana atual'}); o <b>realizado</b> é o faturamento do Datasul; o <b>EBITDA realizado</b> vem do fechamento do Financeiro, sem digitação: enquanto a controladoria não fecha o mês, fica "aguardando".`) +
+      `<div class="grid fc-box" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="card"><div class="sm muted" style="text-transform:uppercase;letter-spacing:.04em">${MESL[ate]} · ${ano === 2026 && ate === 11 ? 'forecast de agora' : 'mês'}</div><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px">${kpi('BP', r0(bp[ate]))}${kpi('Forecast', fc[ate] != null ? r0(fc[ate]) : '–', fc[ate] != null ? pct(fc[ate], bp[ate]) + ' do BP' : '', 'c-blue')}${kpi('Realizado', real[ate] ? r0(real[ate]) : '–', real[ate] ? `${pct(real[ate], bp[ate])} do BP · ${pct(real[ate], fc[ate])} do forecast` : '', 'c-good')}</div></div>
+        <div class="card"><div class="sm muted" style="text-transform:uppercase;letter-spacing:.04em">YTD · janeiro a ${MESL[ate]}</div><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px">${kpi('BP', r0(ytd(bp)))}${kpi('Forecast', r0(ytd(fc)), pct(ytd(fc), ytd(bp)) + ' do BP', 'c-blue')}${kpi('Realizado', r0(ytd(real)), ytd(real) ? `${pct(ytd(real), ytd(bp))} do BP · ${pct(ytd(real), ytd(fc))} do forecast` : '', 'c-good')}</div></div></div>` +
+      (ano === 2026 ? kpis([kpi('Realizado YTD (com EBITDA)', r0(rYeb), `${pct(rYeb, bYeb)} do BP · até ${MESL[Math.min(ate, ultEb)]}`), kpi('EBITDA realizado YTD', r0(ebYr), `margem ${nf(ebYr / rYeb * 100, 1)}% · Financeiro`, 'c-good'), kpi('EBITDA do BP YTD', r0(ebYb), `margem ${nf(ebYb / bYeb * 100, 1)}% · mesmo período`), kpi('EBITDA × BP YTD', pct(ebYr, ebYb), `${ebYr >= ebYb ? '+' : '-'}${r0(Math.abs(ebYr - ebYb))} em relação ao BP`, 'c-blue')]) : '') +
+      `<div class="card"><div class="card-head"><h2>${ano} mês a mês <span class="sm muted" style="font-weight:400">clique no mês para mudar o acumulado</span></h2><span class="sm muted">BP ano ${r0(sum(bp))} · forecast ${r0(sum(fc.map(v => v || 0)))} · realizado ${r0(sum(real.map(v => v || 0)))}</span></div><svg viewBox="0 0 ${W} ${H}" class="chart" style="width:100%;height:auto">${g}</svg><div class="legend-dots" style="justify-content:center"><span><i class="sd" style="background:#9aa3ad"></i>BP</span><span><i class="sd" style="background:#1d6fb8"></i>Forecast publicado</span><span><i class="sd" style="background:#2e9e5b"></i>Realizado</span></div></div>
+      <div class="card" id="fc-ano-tbl"><h2>Tabela do ano</h2>${table(['Mês', { t: 'BP', num: 1 }, { t: 'EBITDA do BP', num: 1 }, { t: 'Forecast', num: 1 }, { t: 'Realizado', num: 1 }, { t: 'EBITDA realizado', num: 1 }, { t: 'EBITDA × BP', num: 1 }, { t: 'Real. × BP', num: 1 }, { t: 'Real. × Fcst', num: 1 }, { t: 'YTD realizado', num: 1 }], rows)}
+        ${ano === 2026 ? `<p class="sm muted" style="margin:8px 0 0">Dezembro lê a <a href="#/comercial/forecast">semana atual</a>. Na migração, janeiro a novembro entram como histórico (forecasts publicados no Integrador e NFs do Datasul).</p>` : `<p class="sm muted" style="margin:8px 0 0">BP de 2027 da <a href="#/comercial/bp">tela BP</a>; o forecast publicado de cada mês passa a existir quando as semanas de 2027 forem publicadas.</p>`}</div>` +
+      regra('Regra de cálculo (para o desenvolvimento)', [
+        '<b>BP do mês</b> = Σ revisado das linhas do BP no mês (ano corrente: BP aprovado do ano).',
+        '<b>Forecast do mês</b> = total da última semana publicada dentro do mês; mês corrente sem semana publicada usa o rascunho ao vivo.',
+        '<b>Realizado</b> = Σ NFs do Datasul com emissão no mês (o mesmo "Faturado no mês" da Semana).',
+        '<b>EBITDA realizado</b> = fechamento do Financeiro (data lake mg1/controladoria) por mês; mês sem fechamento fica pendente e fora do YTD de EBITDA.',
+        '<b>YTD</b> soma de janeiro até o mês escolhido; o YTD de EBITDA vai até o último mês com EBITDA realizado.',
+        '<b>Migração</b>: 2026 de janeiro a novembro entra como carga histórica (forecasts publicados e EBITDA informados no Integrador); a partir daí tudo é calculado.']);
+  }
+  // totais de dezembro usados pelo Ano (mesma conta da Semana)
+  function forecastSemanaTotais() { const sem = FC_PUB.S51 ? 'S51' : 'S51'; const vivo = fcMapa(FC_MES); const atual = FC_PUB.S51 ? FC_PUB.S51.mapa : Object.fromEntries(Object.entries(vivo).map(([k, x]) => [k, x.f])); return { f: sum(Object.values(atual)), fat: sum(Object.values(vivo).map(x => x.fat)) + FC_REF.SEM_LINHA, sem: FC_PUB.S51 ? 'S51' : 'S51 (rascunho)' }; }
 
   function clientes(q, sub) {
     if (sub && CLIENTES.some(c => c.cod === sub)) return clienteDet(sub);
@@ -755,7 +902,7 @@
     if (!mod) { app.innerHTML = home() + protoBar(); return; }
     if (!MODS[mod]) { location.hash = '#/'; return; }
     const lista = e => q => { S.kv = 'lista'; S.kTab = e; return kanban(q); };
-    const R = { comercial: { 'novo-orcamento': novoOrcamento, solicitacao: (q, sub) => sub ? pedidoDet(sub) : orcamentos(q), 'pedido-de-venda': (q, sub) => sub ? pedidoDet(sub) : pedidos(), faturados: lista('faturado'), orcamentos: (q, sub) => sub ? orcamentoDet(sub, q) : orcamentos(q), executivos: lista('executivo'), confirmados: lista('confirmado'), kanban, previsao, 'a-performar': aPerformar, contratos, clientes, bp } };
+    const R = { comercial: { 'novo-orcamento': novoOrcamento, solicitacao: (q, sub) => sub ? pedidoDet(sub) : orcamentos(q), 'pedido-de-venda': (q, sub) => sub ? pedidoDet(sub) : pedidos(), faturados: lista('faturado'), orcamentos: (q, sub) => sub ? orcamentoDet(sub, q) : orcamentos(q), executivos: lista('executivo'), confirmados: lista('confirmado'), kanban, previsao, 'a-performar': aPerformar, contratos, clientes, bp, forecast: forecastSemana, 'forecast-ano': forecastAno } };
     const fn = (R[mod] || {})[page];
     const pk = ['executivos', 'confirmados', 'faturados'].includes(page) ? 'kanban' : page;
     const item = MODS[mod].nav.find(n => Array.isArray(n) && n[0] === page);
@@ -868,6 +1015,13 @@
       if (a === 'bp-nova-ok') { const c = $('#bpn-cli').value || null, t = $('#bpn-tec').value; if (BP.linhas.some(l => l.cliente === c && l.tec === t && c)) { toast('Essa linha já existe no BP'); return; } const l = L(c, t, $('#bpn-cl').value, 0, 0, 0, 'Pendente', '', c ? {} : { resp: 'Comercial' }); BP.linhas.push(l); closeModal(); render(); bpEdit(l.id); return; }
       if (a === 'bp-limpa') { S.bpF = { seg: '', tec: '', st: '', resp: '' }; render(); return; }
       if (a === 'bp-resp') { S.bpF = { seg: '', tec: '', st: '', resp: act.dataset.r }; render(); setTimeout(() => $('#bp-linhas') && $('#bp-linhas').scrollIntoView({ behavior: 'smooth' }), 50); return; }
+      if (a === 'fc-pub') { const sem = act.dataset.s; const vivo = fcMapa(FC_MES); FC_PUB[sem] = { em: `${fd(new Date())} ${new Date().toTimeString().slice(0, 5)}`, por: 'Ricardo Mattos', mapa: Object.fromEntries(Object.entries(vivo).map(([k, x]) => [k, x.f])) }; toast(`${sem} publicada: o forecast da semana ficou congelado`); render(); return; }
+      if (a === 'fc-seg') { S.fcSeg = act.dataset.t ? { t: act.dataset.t } : { s: act.dataset.s }; render(); return; }
+      if (a === 'fc-seg-x') { S.fcSeg = null; render(); return; }
+      if (a === 'fc-ate') { S.fcAte = +act.dataset.i; render(); return; }
+      if (a === 'fc-lanc') { modal(`<h3>Lançamento à mão no forecast</h3><p class="muted">Só para o que ainda não entrou como orçamento ou contrato. Fica marcado como "lançado à mão" e com o motivo.</p><div class="field"><label>Cliente</label><select class="input" id="fl-cli">${CLIENTES.filter(c => c.ativo !== false).map(c => `<option>${esc(c.nome)}</option>`).join('')}</select></div><div class="field"><label>Tecnologia</label><select class="input" id="fl-tec">${BP_TECS.map(t => `<option>${t}</option>`).join('')}</select></div><div class="field"><label>Mês</label><select class="input" id="fl-mes"><option value="2026-12">dezembro de 2026</option><option value="2027-01">janeiro de 2027</option></select></div><div class="field"><label>Valor (R$)</label><input class="input" id="fl-val"></div><div class="field"><label>Motivo</label><input class="input" id="fl-mot" placeholder="ex.: pedido por e-mail, orçamento ainda não lançado"></div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="fc-lanc-ok">Lançar</button></div>`); return; }
+      if (a === 'fc-lanc-ok') { const v = bpNum($('#fl-val').value), mo = $('#fl-mot').value.trim(); if (!v || !mo) { toast('Valor e motivo são obrigatórios'); return; } LANC.push({ id: Date.now(), cliente: $('#fl-cli').value, tec: $('#fl-tec').value, mes: $('#fl-mes').value, valor: v, motivo: mo, quem: 'Ricardo Mattos', em: fd(new Date()) }); closeModal(); toast('Lançado no forecast'); render(); return; }
+      if (a === 'fc-lanc-del') { const i = LANC.findIndex(l => l.id === +act.dataset.id); if (i >= 0) LANC.splice(i, 1); render(); return; }
       if (a === 'cli-ok') { if (!criaCli()) return; closeModal(); toast('Cliente cadastrado'); render(); return; }
     }
     const row = t.closest('tr[data-href]'); if (row && !t.closest('a,button,input,select')) { location.hash = row.dataset.href; }
@@ -886,6 +1040,9 @@
     if (t.matches('[data-fdiv]')) { const p = ped(t.dataset.fdiv); const s = p.skus.find(x => x.orc === +t.dataset.orc); const tir = tirDe(s); const v = Number(t.value.replace(/\D/g, '')); if (isNaN(v) || v > tir) { toast(`Use de 0 a ${nf(tir, 0)} exemplares`); render(); return; } (p.fatDiv || (p.fatDiv = {}))[s.orc] = v; logPed(p, 'Financeiro', `${s.desc}: ${nf(v, 0)} ex. na nota 1 e ${nf(tir - v, 0)} ex. na nota 2`); toast('Quantidades gravadas'); render(); return; }
     if (t.matches('[data-fgrp]')) { const p = ped(t.dataset.fgrp); const s = p.skus.find(x => x.orc === +t.dataset.orc); (p.fatGrp || (p.fatGrp = {}))[s.orc] = +t.value; logPed(p, 'Financeiro', `${s.desc} vai na nota ${t.value}`); render(); return; }
     if (t.matches('[data-kf]')) { S[t.dataset.kf] = t.value; render(); return; }
+    if (t.matches('[data-fcsem]')) { S.fcSem = t.value; S.fcSeg = null; render(); return; }
+    if (t.matches('[data-fcano]')) { S.fcAno = +t.value; render(); return; }
+    if (t.matches('[data-fcate]')) { S.fcAte = +t.value; render(); return; }
     if (t.matches('[data-bpf]')) { S.bpF[t.dataset.bpf] = t.value; render(); setTimeout(() => $('#bp-linhas') && $('#bp-linhas').scrollIntoView(), 0); return; }
     if (t.matches('[data-bpm]')) { $('#bp-tot').textContent = r0(sum(bpRead())); return; }
     if (t.matches('[data-bpresp]')) { CLI_BP[t.dataset.bpresp] = t.value; toast('Responsável da conta gravado'); render(); return; }
