@@ -294,8 +294,9 @@ label.chip { cursor: pointer; }
 
 /* ---- etapa 1: kanban, previsão e contratos ---- */
 .nav a.sub { padding-left: 18px; }
+.nav a.nav-new { display: flex; justify-content: center; margin: 4px 0 2px; font-size: 13.5px; padding: 8px 12px; }
 .nav .tree { color: #bbb; font-size: 12px; margin-right: -4px; }
-.kanban.k4 { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.7fr); grid-auto-flow: row; overflow: visible; }
+.kanban.k4, .kanban.k5 { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-flow: row; overflow: visible; }
 .kcard .f { flex-wrap: wrap; gap: 4px; }
 .kfat-in .kcard .f span.muted { white-space: nowrap; }
 .kfat-in { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -304,10 +305,31 @@ label.chip { cursor: pointer; }
 .prev-link:hover { background: #fbe6c4; }
 .aperf { margin-top: 8px; font-size: 12px; background: var(--good-soft); color: #145c30; border-radius: 6px; padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .kcard.kctr { border-style: dashed; }
+.nav a.sub2 { padding-left: 34px; }
+.tabs.vtab a { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.kbig { font-size: 20px; font-weight: 700; margin: 0 4px 2px; font-variant-numeric: tabular-nums; }
+.kbig + .ksub { margin-top: 0; }
+.ksubhd { border-bottom: 2px solid #dcdcdc; padding: 0 2px 6px; margin-bottom: 10px; }
+.ksubhd .ksubh { margin: 0; align-items: center; font-size: 13px; }
+.ksubhd .ksubh b { font-variant-numeric: tabular-nums; }
+.ksubhd .ksubd { padding-left: 15px; }
+.ksubbox { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.ksubbox .ksubh { margin: 0; }
+.ksubv { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ksubd { font-size: 11.5px; color: var(--muted-fg); }
+.fsplit { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+.fsplit .fl { font-size: 12px; color: #444; display: flex; align-items: center; }
+.fsplit .fv { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .kcol.kfoco { border-color: #e0a43a; box-shadow: 0 0 0 2px #f6dcae; }
-table.ctr input.cell { width: 68px; padding: 6px 6px; }
+table.ctr input.cell { width: 112px; padding: 6px 6px; }
 table.ctr td { padding: 6px 6px; }
 tr.tot td { background: #fafafa; }
+tr.tree-row td { background: #fcfcfc; }
+.tree-box { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 24px; padding: 4px 0; }
+.tree-line { display: flex; align-items: center; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.tl2 { padding-left: 18px; }
+.xbtn { padding: 2px 8px; }
+@media (max-width: 800px) { .tree-box { grid-template-columns: 1fr; } }
 .tag-new.tag-int { color: #1d5f99; background: #e6f0fa; }
 
 /* ---- etapa 2: pedido de venda › kit › SKU ---- */
