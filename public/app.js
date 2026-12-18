@@ -127,7 +127,7 @@
     { num: '2026-0142', cliente: 'Arco Editorial Eireli', pc: 'PC 88731', evid: [{ nome: 'PC_88731_Arco.pdf' }], criado: '08/12/2026', skus: [
       sk(381, 'Livro de Biologia', 62400, 'confirmado', { kit: 'Kit Ensino Médio 1º ano', pcp: { maq: 'XL106', data: '12/01/2027', papel: 'ok' }, preop: 9101, op: 55120, previsto: '12/01/2027' }),
       sk(382, 'Caderno de atividades', 41800, 'confirmado', { kit: 'Kit Ensino Médio 1º ano', pcp: { maq: 'XL75', data: '14/01/2027', papel: 'ok' }, preop: 9102, op: 55121, previsto: '14/01/2027' }),
-      sk(383, 'Encarte', 9600, 'executivo', { kit: 'Kit Ensino Médio 1º ano', pcp: { maq: 'HP Indigo 100K', data: '', papel: 'falta' }, preop: 9103 }),
+      sk(383, 'Encarte', 9600, 'executivo', { kit: 'Kit Ensino Médio 1º ano', pcp: { maq: 'HP Indigo 100K', data: '', papel: 'falta', papelPrev: '08/01/2027' }, preop: 9103 }),
       sk(384, 'Marcador de página', 3200, 'faturado', { pcp: { maq: 'HP Indigo 100K', data: '10/12/2026', papel: 'ok' }, preop: 9104, op: 55123, previsto: '10/12/2026', nf: '421900', emissao: '10/12/2026' })] },
     { num: '2026-0140', cliente: 'ADJI MENSWEAR', pc: '', evid: [{ nome: 'pedido-whatsapp.png' }], criado: '09/12/2026', skus: [sk(375, 'Capitão América · tag e etiqueta', 8240, 'executivo', { pcp: { maq: '', data: '', papel: '' } })] },
     { num: '2026-0139', cliente: 'Editora Moderna', pc: 'PC 4410-22', evid: [{ nome: 'PC_4410-22_Moderna.pdf' }], criado: '01/12/2026', skus: [
@@ -143,7 +143,7 @@
     { num: '2026-0125', cliente: 'Panini Brasil Ltda', pc: 'PC 5518', evid: [{ nome: 'PC_5518_Panini.pdf' }], criado: '20/10/2026', skus: [sk(310, 'Álbum de figurinhas', 22880, 'faturado', { pcp: { maq: 'XL106', data: '05/11/2026', papel: 'ok' }, preop: 8990, op: 55020, previsto: '05/11/2026', nf: '420700', emissao: '05/11/2026', pago: ['05/12/2026'] })] },
     { num: '2026-0122', cliente: 'Arco Editorial Eireli', pc: 'PC 87990', evid: [{ nome: 'PC_87990_Arco.pdf' }], criado: '06/10/2026', skus: [sk(301, 'Avaliação diagnóstica 9º ano', 48300, 'faturado', { pcp: { maq: 'XL106', data: '20/10/2026', papel: 'ok' }, preop: 8970, op: 55001, previsto: '20/10/2026', nf: '420455', emissao: '20/10/2026', pago: ['30/11/2026'] })] },
   ];
-  const linka = (p, s) => { s.cliente = p.cliente; s.grupo = p.num; s.desde = s.desde || p.criado; return s; };
+  const linka = (p, s) => { s.cliente = p.cliente; s.grupo = p.num; s.desde = s.desde || p.criado; s.maqOrc = s.maqOrc || (s.pcp && s.pcp.maq) || MAQS[s.orc % MAQS.length]; if (s.pcp && !s.pcp.maq) s.pcp.maq = s.maqOrc; return s; };
   PEDIDOS.forEach(p => p.skus.forEach(s => linka(p, s)));
   const SEQ = { ped: 146, orc: 391, preop: 9105, op: 55124, nf: 421950 };
 
@@ -154,6 +154,9 @@
   const valorPed = p => sum(ativos(p).map(s => s.valor));
   const kitsDe = p => [...new Set(p.skus.map(s => s.kit).filter(Boolean))];
   const ped = num => PEDIDOS.find(p => p.num === num);
+  // só vira pedido de venda quando tem ao menos um orçamento aprovado (executivo em diante)
+  const aprovado = p => p.skus.some(s => ['executivo', 'confirmado', 'faturado'].includes(s.etapa));
+  const pedUrl = p => aprovado(p) ? `#/comercial/pedido-de-venda/${p.num}` : `#/comercial/solicitacao/${p.num}`;
   const allSkus = () => PEDIDOS.flatMap(p => p.skus.map(s => ({ p, s })));
   const progresso = p => { const a = ativos(p); return { n: a.length, op: a.filter(s => s.op).length, fat: a.filter(s => s.etapa === 'faturado').length, perd: p.skus.length - a.length }; };
   // quem segura o pedido: os SKUs na etapa mais atrasada
@@ -166,7 +169,7 @@
     'Simulados': [{ cliente: 'Rede de Ensino Exemplo', meses: { '2027-02': 96000, '2027-03': 96000 } }],
   };
   const AGORA = new Date(), MES_ATUAL = String(AGORA.getMonth() + 1).padStart(2, '0'), ANO_ATUAL = String(AGORA.getFullYear());
-  const S = { modMenu: false, setor: 'EZPAY', ano: 2027, kCli: '', kDeM: MES_ATUAL, kDeA: ANO_ATUAL, kAteM: MES_ATUAL, kAteA: ANO_ATUAL, pv: 'kanban', cTab: 'comercial', cCod: '', cOpen: {}, cArq: false };
+  const S = { modMenu: false, setor: 'EZPAY', ano: 2027, kCli: '', kDeM: MES_ATUAL, kDeA: ANO_ATUAL, kAteM: MES_ATUAL, kAteA: ANO_ATUAL, pv: 'kanban', perfil: 'pcp', cTab: 'comercial', cCod: '', cOpen: {}, cArq: false };
 
   // ---------- peças ----------
   const tag = t => t ? `<span class="tag-new tag-${t === 'novo' ? 'nov' : 'int'}">${t}</span>` : '';
@@ -177,7 +180,7 @@
   const kpis = (arr, cols) => `<div class="grid" style="grid-template-columns:${cols || `repeat(${arr.length},minmax(0,1fr))`};gap:${cols ? 12 : 16}px;margin-bottom:16px">${arr.join('')}</div>`;
   const badge = (s, cls = '') => `<span class="badge ${cls}">${esc(s)}</span>`;
   const etBadge = e => badge(ETN[e], { orcado: 'gray', executivo: '', confirmado: 'warn', faturado: 'good', perdido: 'bad' }[e]);
-  const pedLink = p => `<a class="id" href="#/comercial/pedido-de-venda/${p.num}">${p.num}</a>`;
+  const pedLink = p => `<a class="id" href="${pedUrl(p)}">${p.num}</a>${aprovado(p) ? '' : ' <span class="sm">solicitação</span>'}`;
   const kitTag = k => k ? `<span class="kit-tag">${ic('box')}${esc(k)}</span>` : '';
   const dots = p => `<span class="sdots">${p.skus.map(s => `<i class="sd sd-${s.etapa}" title="${esc(s.desc)}: ${ETN[s.etapa]}"></i>`).join('')}</span>`;
   function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2400); }
@@ -222,21 +225,78 @@
   function orcamentos(q) {
     const f = q.get('f') || 'abertos';
     const lst = allSkus().filter(({ s }) => f === 'todos' || (f === 'abertos' ? s.etapa === 'orcado' : f === 'ganhos' ? ['executivo', 'confirmado', 'faturado'].includes(s.etapa) : s.etapa === 'perdido'));
-    return head('Orçamentos', 'Primeira etapa do fluxo comercial. Cada SKU é um orçamento no Metrics e pertence a um pedido de venda.', '<button class="btn primary" data-act="nova-sol">Nova solicitação</button>') +
-      note('<b>Muda:</b> todo orçamento nasce dentro de um <b>pedido de venda</b> (o número mãe da solicitação). O Metrics continua com um orçamento por SKU; quem junta os SKUs, e os kits, é o pedido.') +
+    return head('Orçamentos', 'Primeira etapa do fluxo comercial. Cada SKU é um orçamento no Metrics e pertence a uma solicitação.', '<button class="btn primary" data-act="nova-sol">Nova solicitação</button>') +
+      note('<b>Muda:</b> todo orçamento nasce dentro de uma <b>solicitação</b> (o número mãe). O Metrics continua com um orçamento por SKU; quem junta os SKUs, e os kits, é a solicitação. Ela só vira <b>pedido de venda</b> quando um orçamento é aprovado e vai para executivo.') +
       `<div class="card"><div class="toolbar"><div class="input grow search">${ic('search')}<span>Número, pedido, descrição ou cliente</span></div><div class="seg">${[['abertos', 'Abertos'], ['ganhos', 'Ganhos'], ['perdidos', 'Perdidos'], ['todos', 'Todos']].map(([k, t]) => `<a class="${f === k ? 'on' : ''}" href="#/comercial/orcamentos?f=${k}">${t}</a>`).join('')}</div></div>
-      ${table(['Orçamento Metrics', `Pedido ${tag('novo')}`, 'Cliente', 'Descrição', { t: 'Valor', num: 1 }, 'Etapa', 'Ações'], lst.map(({ p, s }) => `<tr><td><a class="id">${s.orc}</a></td><td>${pedCell(p, s)}</td><td>${esc(p.cliente)}</td><td>${esc(s.desc)}</td><td class="num">${brl(s.valor)}</td><td>${etBadge(s.etapa)}</td><td>${s.etapa === 'orcado' ? `<button class="btn sm" data-act="to-exec" data-orc="${s.orc}">Enviar para executivo</button> <button class="btn sm danger" data-act="perder" data-orc="${s.orc}">Perdido</button>` : ''}</td></tr>`))}</div>`;
+      ${table(['Orçamento Metrics', `Solicitação / pedido ${tag('novo')}`, 'Cliente', 'Descrição', { t: 'Valor', num: 1 }, 'Etapa', 'Ações'], lst.map(({ p, s }) => `<tr class="click" data-href="#/comercial/orcamentos/${s.orc}"><td><a class="id" href="#/comercial/orcamentos/${s.orc}">${s.orc}</a></td><td>${pedCell(p, s)}</td><td>${esc(p.cliente)}</td><td>${esc(s.desc)}</td><td class="num">${brl(s.valor)}</td><td>${etBadge(s.etapa)}</td><td>${s.etapa === 'orcado' ? `<button class="btn sm" data-act="to-exec" data-orc="${s.orc}">Enviar para executivo</button> <button class="btn sm danger" data-act="perder" data-orc="${s.orc}">Perdido</button>` : ''}</td></tr>`))}</div>`;
+  }
+
+  // Orçamento: a tela de hoje do LogHub (passo a passo até a proposta), com a solicitação mãe no topo
+  const ETAPAS_ORC = [['especificacao', 'Especificação'], ['tecnologia', 'Escolha da tecnologia'], ['logistica', 'Logística'], ['demonstrativo', 'Demonstrativo'], ['ajuste', 'Ajuste de proposta'], ['proposta', 'Proposta']];
+  const TECS = { 'XL106': 'Offset', 'XL75': 'Offset', 'HP Indigo 100K': 'Digital', 'Jet Press 750S': 'Digital' };
+  function orcamentoDet(orc, q) {
+    const { p, s } = findSku(+orc); if (!s) return head('Orçamento não encontrado', '');
+    const et = q.get('etapa') || 'proposta'; const ix = ETAPAS_ORC.findIndex(e => e[0] === et);
+    const travado = s.etapa !== 'orcado' || true; const ganho = ['executivo', 'confirmado', 'faturado'].includes(s.etapa);
+    const tir = s.tiragem || Math.max(300, Math.round(s.valor / 11 / 100) * 100); const unit = s.valor / tir;
+    const maq = s.maqOrc; const tec = TECS[maq] || 'Digital';
+    const outros = p.skus.filter(x => x !== s); const kitIrmaos = s.kit ? p.skus.filter(x => x.kit === s.kit && x !== s) : [];
+    const url = e => `#/comercial/orcamentos/${s.orc}?etapa=${e}`;
+    const stepper = `<div class="stepper">${ETAPAS_ORC.map(([k, t], i) => `${i ? `<div class="step-line done"></div>` : ''}<a class="step ${i < ix ? 'done' : i === ix ? 'cur' : ''} ${i <= 4 && i !== ix ? 'done' : ''}" href="${url(k)}"><span class="dot">${i !== ix && i <= 4 ? '✓' : i + 1}</span><span class="lbl">${t}</span></a>`).join('')}</div>`;
+    const escolhido = `<div class="chosen"><div><div class="sm muted">Escolhido na etapa Escolha da tecnologia</div><b>${nf(tir, 0)} ex.</b> · ${tec} · ${esc(maq)}</div><a class="right sm" href="${url('tecnologia')}">Trocar na etapa 2</a></div>`;
+    const sol = `<div class="sol-band">${ic('cart')}<div><b>${aprovado(p) ? 'Pedido de venda' : 'Solicitação'} <a href="#/comercial/solicitacao/${p.num}">${p.num}</a></b> ${tag('novo')} · ${esc(p.cliente)}${s.kit ? ` · ${kitTag(s.kit)}` : ''}<div class="sm muted">${outros.length ? `Este orçamento é 1 de ${p.skus.length} SKUs da solicitação${kitIrmaos.length ? `; no kit também: ${kitIrmaos.map(x => `<a href="#/comercial/orcamentos/${x.orc}">${esc(x.desc)}</a>`).join(', ')}` : ''}.` : 'Único SKU desta solicitação.'} Evidência: ${p.evid.length ? p.evid.map(e => esc(e.nome)).join(', ') : '<b class="c-bad">não anexada</b>'}</div></div></div>`;
+    const lista = (t, rows) => `<div class="spec-sec"><div class="spec-t">${t}</div>${rows.map(([k, v]) => `<div class="spec-r"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
+    const comp = [['Papel', .26, '#2a9d8f'], ['Tinta', .20, '#4c7a9b'], ['Matéria-prima', .007, '#8d6e63'], ['Transformação', .13, '#6c757d'], ['Impostos', .092, '#b07d4f'], ['Custos de venda', .09, '#c9a27e'], ['Margem', .204, '#7a8b3c']];
+    const body = {
+      especificacao: () => `<div class="grid" style="grid-template-columns:360px 1fr;align-items:start"><div class="card"><h2>Especificações</h2>
+        ${lista('Projeto', [['Cliente', esc(p.cliente)], [`Solicitação ${tag('novo')}`, `<a href="#/comercial/solicitacao/${p.num}">${p.num}</a>`], [`Kit ${tag('novo')}`, s.kit ? esc(s.kit) : '—'], ['Origem', 'Especificar produto'], ['Tiragens', nf(tir, 0)], ['Atualizado', `${s.desde} 14:03`]])}
+        ${lista('Produto', [['Composição', 'Livro'], ['Tipo', 'Livro'], ['Formato', '205 × 275 mm']])}
+        ${lista('Capa', [['Papel', 'Cartão LI Supremo Alta Alvura 250 g'], ['Cores', '4/4']])}
+        ${lista('Miolo', [['Papel', 'Offset Alta Alvura 90 g'], ['Páginas', String(Math.round(unit * 12 / 4) * 4 || 64)], ['Cores', '4/4']])}
+        ${lista('Acabamento', [['Acabamento', 'PUR']])}
+        ${lista('Condições', [['Pagamento', CONDS[cli(p.cliente).cond].nome]])}</div>
+        <div><div class="card"><h2>Especificado no LogHub</h2><p class="sub">Como foi enviado ao iQuote em ${s.desde} 12:26 (orçamento ${s.orc}).</p><ul class="sm"><li>Capa: Cartão › Cartão LI · 250 g · 4×4</li><li>Miolo: Offset · 90 g · 4×4</li></ul></div>
+        <div class="card"><h2>Histórico de envios ao iQuote</h2><div class="evid" style="display:block"><b>H-${String(s.orc * 7919).slice(-5)}</b> ${badge('Orçado', 'good')}<div class="sm muted">Metrics: Calculado · PriceService · ricardo.mattos@logprint.com.br · ${s.desde} 12:26</div><div class="sm">Orçamento ${s.orc} · total <b>${brl(s.valor * 1.067)}</b> · unitário ${brl(unit * 1.067)}</div></div></div></div></div>`,
+      tecnologia: () => { const ops = Object.keys(TECS).map(m => ({ m, f: m === maq ? 1 : { 'XL106': 1.067, 'XL75': 1.12, 'HP Indigo 100K': 3.39, 'Jet Press 750S': 1.85 }[m] })).sort((a, b) => a.f - b.f);
+        return `<div class="card"><h2>Escolha da tecnologia</h2><p class="sub">O LogHub indica a vencedora. Marque, em cada tiragem, a tecnologia que vai para a proposta.</p>
+        <div class="grid" style="grid-template-columns:repeat(4,minmax(0,1fr))">${ops.map(o => `<div class="tec ${o.m === maq ? 'on' : ''}"><div class="row"><b>${esc(o.m)} <span class="muted">(${TECS[o.m].toLowerCase()})</span></b>${o.m === maq ? '<span class="right">' + badge('Vencedora', 'gray') + ' ' + badge('Na proposta') + '</span>' : ''}</div><div class="tec-v">${brl(s.valor * o.f)}</div><div class="sm muted">${brl(unit * o.f)} por exemplar</div><div class="sm muted">Custo ${brl(s.valor * o.f * .796)}</div></div>`).join('')}</div>
+        <div class="chosen" style="margin-top:14px"><div><div class="sm muted">Na proposta</div><b>${nf(tir, 0)} ex.</b> · ${esc(maq)} · ${brl(s.valor)} (${brl(unit)}/un)</div></div>
+        <p class="sm muted">${s.etapa === 'orcado' ? 'A máquina escolhida aqui é a que vai para o executivo e para o PCP.' : 'O orçamento não está em aberto: a tecnologia não pode mais ser trocada.'}</p></div>`; },
+      logistica: () => `${escolhido}<div class="card"><h2>Logística</h2><p class="sub">Quem paga o frete e onde entregar.</p><div class="kv"><div><div class="k">Frete</div><div class="v"><div class="seg"><button class="on">FOB</button><button>CIF</button></div></div></div><div><div class="k">Local de entrega</div><div class="v">${esc(p.cliente)}<small>endereço do cadastro do cliente</small></div></div><div><div class="k">Frete cotado</div><div class="v">—<small>FOB: o cliente retira</small></div></div></div></div>`,
+      demonstrativo: () => `${escolhido}<div class="card"><h2>Composição do preço</h2><p class="sub">${tec} · ${esc(maq)} em ${nf(tir, 0)} exemplares: o custo por parte e o que se soma até o preço.</p>
+        <div class="compbar">${comp.map(([k, f, c]) => `<i style="flex:${f};background:${c}" title="${k}"></i>`).join('')}</div>
+        <div class="grid" style="grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">${comp.map(([k, f, c]) => `<div class="stat"><div class="k2"><i class="dot" style="background:${c}"></i> ${k}</div><div class="v" style="font-size:16px">${brl(s.valor * f)}</div></div>`).join('')}</div></div>
+        <div class="card"><div class="row"><div><div class="sm muted">DEMONSTRATIVO DO CÁLCULO</div><h2 style="margin:2px 0">${nf(tir, 0)} exemplares</h2><div class="sm muted">Tabela de custos do Metrics versão 714, vigente desde 12/12/2026.</div></div><div class="right" style="text-align:right"><div class="sm muted">PREÇO TOTAL</div><div class="tec-v c-blue">${brl(s.valor)}</div><div class="sm muted">${brl(unit)} por exemplar</div></div></div></div>`,
+      ajuste: () => `${escolhido}<div class="card"><h2>Ajuste de proposta</h2><p class="sub">Ajuste o preço de cada tiragem. O preço aplicado vale na proposta.</p>
+        ${kpis([kpi('Margem', '25,0%', 'calculado 25,0%', 'c-good'), kpi('Lucro na tiragem', brl(s.valor * .204), `${tec} · ${esc(maq)}`, 'c-good'), kpi('Preço total', brl(s.valor), 'igual ao calculado'), kpi('Por exemplar', brl(unit), 'calculado ' + brl(unit))])}
+        <div class="field"><label>Novo preço total (R$)</label><div class="row" style="gap:8px"><input class="input" style="flex:1" value="${nf(s.valor)}" ${s.etapa !== 'orcado' ? 'disabled' : ''}><button class="btn primary" ${s.etapa !== 'orcado' ? 'disabled' : ''}>Aplicar ajuste</button></div></div>
+        <p class="sm muted">${s.etapa !== 'orcado' ? 'Orçamento travado pela proposta emitida: destrave para ajustar o preço.' : ''}</p></div>
+        <div class="card"><h2>Referência histórica de preço</h2><p class="sub">O preço comparado com itens parecidos que já fecharam ou perderam, com o histórico de ${esc(p.cliente)}.</p><b class="c-good">Seu preço está 6% abaixo da mediana dos itens compatíveis.</b></div>`,
+      proposta: () => `${escolhido}<div class="card"><div class="row"><div><h2>Proposta</h2><p class="sub">O preço de cada tiragem marcada na etapa Escolha da tecnologia, na tecnologia marcada.</p></div><button class="btn primary right" disabled>Emitir PDF</button></div>
+        <div class="alert">O orçamento está travado pela proposta v1. Para emitir uma nova versão, destrave, faça as alterações e emita de novo.</div>
+        ${table([{ t: 'Tiragem', num: 1 }, 'Processo', 'Frete', { t: 'Por exemplar', num: 1 }, { t: 'Total', num: 1 }, { t: 'Margem', num: 1 }], [`<tr><td class="num"><b>${nf(tir, 0)}</b></td><td>${tec} · ${esc(maq)}</td><td>FOB</td><td class="num">${brl(unit)}</td><td class="num"><b>${brl(s.valor)}</b></td><td class="num">25,0%</td></tr>`])}
+        <h3 style="margin:16px 0 8px;font-size:14px">Propostas emitidas</h3>
+        ${table(['Versão', 'Emitida', 'Tiragens', 'Validade', 'PDF'], [`<tr><td><b>v1</b></td><td>${s.desde} 14:03<div class="sm muted">Ricardo Mattos</div></td><td>${nf(tir, 0)} · ${brl(s.valor)}</td><td>${fd(addDays(d(s.desde), 15))}</td><td><button class="btn sm">Baixar PDF</button></td></tr>`])}</div>`,
+    }[et]();
+    const acoes = s.etapa === 'orcado' ? `<button class="btn">Destravar</button> <button class="btn" data-act="to-exec" data-orc="${s.orc}">Gerar executivo</button> <button class="btn ghost c-bad" data-act="perder" data-orc="${s.orc}">Perdido</button>` : `<a class="btn" href="#/comercial/solicitacao/${p.num}">Ver ${aprovado(p) ? 'pedido de venda' : 'solicitação'}</a>`;
+    const prev = ETAPAS_ORC[ix - 1], next = ETAPAS_ORC[ix + 1];
+    return `<div class="crumbs"><a href="#/comercial/orcamentos">Orçamentos</a><a href="#/comercial/solicitacao/${p.num}">${p.num}</a><span>${s.orc}</span></div>` +
+      head(`Orçamento ${s.orc} ${etBadge(s.etapa === 'orcado' ? 'orcado' : s.etapa)} ${badge('Travado', 'gray')}`, esc(s.desc), acoes) +
+      (s.etapa === 'orcado' ? '<p class="sm" style="color:#b7791f;margin:-10px 0 12px">Não dá para especificar: orçamento travado pela proposta emitida. Destrave para reespecificar.</p>' : '') +
+      sol + stepper + body +
+      `<div class="row" style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px">${prev ? `<a class="btn" href="${url(prev[0])}">Voltar</a>` : '<span></span>'}${next ? `<a class="btn primary right" href="${url(next[0])}">Continuar</a>` : ''}</div>`;
   }
 
   function executivos() {
     const lst = allSkus().filter(({ s }) => s.etapa === 'executivo');
     const ok = s => s.pcp && s.pcp.maq && isDate(s.pcp.data) && s.pcp.papel === 'ok';
+    const pcp = S.perfil === 'pcp', dis = pcp ? '' : 'disabled title="Só o perfil PCP edita"';
     return head('Executivos', 'Orçamentos ganhos aguardando a resposta do PCP para virar OP.') +
-      note('<b>Muda:</b> no executivo o <b>PCP</b> informa, por SKU, a máquina, a data prevista e se tem o papel na data. Com isso ele abre a <b>pré-OP</b> no Metrics. Só com as três respostas o SKU pode ser confirmado e virar OP.') +
-      `<div class="card">${table(['Orçamento', 'Pedido', 'Cliente · descrição', { t: 'Valor', num: 1 }, `Máquina ${tag('novo')}`, `Data prevista ${tag('novo')}`, `Papel na data ${tag('novo')}`, 'Pré-OP', 'Ações'], lst.map(({ p, s }) => `<tr><td><a class="id">${s.orc}</a></td><td>${pedCell(p, s)}</td><td>${esc(p.cliente)}<div class="sm">${esc(s.desc)}</div></td><td class="num">${brl(s.valor)}</td>
-        <td><select class="input" data-pcp="maq" data-orc="${s.orc}"><option value="">—</option>${MAQS.map(m => `<option ${s.pcp.maq === m ? 'selected' : ''}>${m}</option>`).join('')}</select></td>
-        <td><input class="input" style="width:118px" placeholder="dd/mm/aaaa" data-pcp="data" data-orc="${s.orc}" value="${s.pcp.data}"></td>
-        <td><select class="input" data-pcp="papel" data-orc="${s.orc}"><option value="">—</option><option value="ok" ${s.pcp.papel === 'ok' ? 'selected' : ''}>Tem</option><option value="falta" ${s.pcp.papel === 'falta' ? 'selected' : ''}>Falta</option></select></td>
+      note('<b>Muda:</b> a <b>máquina vem travada com a do orçamento</b>; o PCP informa a data prevista e se tem o papel na data. Se falta papel, informa a <b>previsão de chegada do papel</b>. Com máquina e data ele abre a <b>pré-OP</b> no Metrics. Só quem tem a permissão <b>PCP</b> edita esses campos.') +
+      `<div class="card"><div class="toolbar"><span class="muted">Ver como</span><div class="seg"><button data-act="perfil" data-v="comercial" class="${pcp ? '' : 'on'}">Comercial</button><button data-act="perfil" data-v="pcp" class="${pcp ? 'on' : ''}">PCP</button></div><span class="muted sm">${pcp ? 'Permissão PCP: pode responder data e papel.' : 'Sem permissão PCP: só leitura das respostas.'}</span></div>${table(['Orçamento', 'Pedido', 'Cliente · descrição', { t: 'Valor', num: 1 }, `Máquina ${tag('novo')}`, `Data prevista ${tag('novo')}`, `Papel na data ${tag('novo')}`, 'Pré-OP', 'Ações'], lst.map(({ p, s }) => `<tr><td><a class="id">${s.orc}</a></td><td>${pedCell(p, s)}</td><td>${esc(p.cliente)}<div class="sm">${esc(s.desc)}</div></td><td class="num">${brl(s.valor)}</td>
+        <td><b>${esc(s.maqOrc)}</b><div class="sm">do orçamento</div></td>
+        <td><input class="input" style="width:118px" placeholder="dd/mm/aaaa" data-pcp="data" data-orc="${s.orc}" value="${s.pcp.data}" ${dis}></td>
+        <td><select class="input" data-pcp="papel" data-orc="${s.orc}" ${dis}><option value="">—</option><option value="ok" ${s.pcp.papel === 'ok' ? 'selected' : ''}>Tem</option><option value="falta" ${s.pcp.papel === 'falta' ? 'selected' : ''}>Falta</option></select>${s.pcp.papel === 'falta' ? `<div class="sm" style="margin:6px 0 4px">Previsão do papel</div><input class="input" style="width:118px" placeholder="dd/mm/aaaa" data-pcp="papelPrev" data-orc="${s.orc}" value="${s.pcp.papelPrev || ''}" ${dis}>` : ''}</td>
         <td>${s.preop ? `<span class="id">${s.preop}</span>` : '<span class="muted">aguarda PCP</span>'}</td>
         <td><button class="btn sm ${ok(s) ? 'primary' : ''}" data-act="confirmar" data-orc="${s.orc}" ${ok(s) ? '' : 'disabled title="Falta resposta do PCP"'}>Confirmar → abrir OP</button> <button class="btn sm danger" data-act="perder" data-orc="${s.orc}">Perdido</button></td></tr>`))}</div>`;
   }
@@ -252,10 +312,10 @@
 
   // Pedido de venda: o guarda-chuva
   function pedidos() {
-    return head('Pedidos de venda', 'Cada solicitação do cliente vira um número mãe. Tudo o que nasce dela (kits, SKUs, orçamentos, OPs e NFs) fica embaixo desse número.', '<button class="btn primary" data-act="nova-sol">Nova solicitação</button>') +
-      note('<b>Novo:</b> o número do pedido é criado na solicitação, pelo LogHub. O número do pedido de compra do cliente fica como referência, e o arquivo da solicitação fica anexado como evidência.') +
+    return head('Pedidos de venda', 'Só orçamentos aprovados. A solicitação vira pedido de venda quando o primeiro orçamento dela vai para executivo, e mantém o mesmo número mãe.') +
+      note('<b>Novo:</b> orçamentos ainda em aberto ficam em <a href="#/comercial/orcamentos">Orçamentos</a>, como solicitação. O número do pedido de compra do cliente fica como referência, e o arquivo da solicitação segue anexado como evidência.') +
       `<div class="card"><div class="toolbar"><div class="input grow search">${ic('search')}<span>Número, PC do cliente ou cliente</span></div></div>
-      ${table(['Pedido', 'Cliente', 'PC do cliente', 'Evidência', 'Itens', { t: 'Valor', num: 1 }, 'Etapa no Kanban', 'Andamento dos SKUs', 'Criado'], PEDIDOS.map(p => { const pr = progresso(p); const k = kitsDe(p).length; return `<tr data-href="#/comercial/pedido-de-venda/${p.num}"><td>${pedLink(p)}</td><td>${esc(p.cliente)}</td><td>${esc(p.pc) || '<span class="muted">—</span>'}</td><td>${p.evid.length ? `<span class="evid-ok">${ic('clip')}${p.evid.length}</span>` : badge('sem evidência', 'bad')}</td><td>${pr.n} SKU${pr.n > 1 ? 's' : ''}${k ? ` · ${k} kit${k > 1 ? 's' : ''}` : ''}${pr.perd ? ` <span class="muted">· ${pr.perd} perdido</span>` : ''}</td><td class="num">${brl(valorPed(p))}</td><td>${etBadge(etapaPed(p))}</td><td>${dots(p)} <span class="sm">${pr.op}/${pr.n} com OP · ${pr.fat}/${pr.n} faturado</span></td><td class="sm">${p.criado}</td></tr>`; }))}</div>`;
+      ${table(['Pedido', 'Cliente', 'PC do cliente', 'Evidência', 'Itens', { t: 'Valor', num: 1 }, 'Etapa no Kanban', 'Andamento dos SKUs', 'Criado'], PEDIDOS.filter(aprovado).map(p => { const pr = progresso(p); const k = kitsDe(p).length; return `<tr data-href="#/comercial/pedido-de-venda/${p.num}"><td>${pedLink(p)}</td><td>${esc(p.cliente)}</td><td>${esc(p.pc) || '<span class="muted">—</span>'}</td><td>${p.evid.length ? `<span class="evid-ok">${ic('clip')}${p.evid.length}</span>` : badge('sem evidência', 'bad')}</td><td>${pr.n} SKU${pr.n > 1 ? 's' : ''}${k ? ` · ${k} kit${k > 1 ? 's' : ''}` : ''}${pr.perd ? ` <span class="muted">· ${pr.perd} perdido</span>` : ''}</td><td class="num">${brl(valorPed(p))}</td><td>${etBadge(etapaPed(p))}</td><td>${dots(p)} <span class="sm">${pr.op}/${pr.n} com OP · ${pr.fat}/${pr.n} faturado</span></td><td class="sm">${p.criado}</td></tr>`; }))}</div>`;
   }
 
   function pedidoDet(num) {
@@ -265,8 +325,8 @@
       const i = ET.indexOf(e), si = ET.indexOf(s.etapa), now = s.etapa === e;
       if (s.etapa === 'perdido') return e === 'orcado' ? `<td><span class="id">${s.orc}</span></td>` : '<td class="muted">—</td>';
       if (i > si) return '<td class="muted">—</td>';
-      const txt = ({ orcado: () => `<span class="id">${s.orc}</span><div class="sm">Metrics</div>`,
-        executivo: () => s.pcp && (s.pcp.maq || s.pcp.data) ? `${s.preop ? `pré-OP ${s.preop}` : 'aguarda PCP'}<div class="sm">${esc(s.pcp.maq || '—')} · ${s.pcp.data || 'sem data'} · ${s.pcp.papel === 'ok' ? 'papel ok' : s.pcp.papel === 'falta' ? '<b class="c-bad">falta papel</b>' : 'papel ?'}</div>` : '<span class="muted">aguarda PCP</span>',
+      const txt = ({ orcado: () => `<a class="id" href="#/comercial/orcamentos/${s.orc}">${s.orc}</a><div class="sm">Metrics</div>`,
+        executivo: () => s.pcp && (s.pcp.maq || s.pcp.data) ? `${s.preop ? `pré-OP ${s.preop}` : 'aguarda PCP'}<div class="sm">${esc(s.pcp.maq || '—')} · ${s.pcp.data || 'sem data'} · ${s.pcp.papel === 'ok' ? 'papel ok' : s.pcp.papel === 'falta' ? `<b class="c-bad">falta papel</b>${s.pcp.papelPrev ? ' · chega ' + s.pcp.papelPrev : ''}` : 'papel ?'}</div>` : '<span class="muted">aguarda PCP</span>',
         confirmado: () => `OP ${s.op}<div class="sm">previsto ${s.previsto}</div>`,
         faturado: () => { const st = situFat(s, p); return `NF ${s.nf}<div class="sm">${st.pago ? '<span class="c-good">pago</span>' : `a receber · vence ${fd(st.prox.data)}`}</div>`; } })[e]();
       return `<td class="${now ? 'cell-now' : ''}">${txt}</td>`;
@@ -275,7 +335,8 @@
     const kits = kitsDe(p); const soltos = p.skus.filter(s => !s.kit);
     const kitRows = kits.map(k => { const ks = p.skus.filter(s => s.kit === k); const ka = ks.filter(s => s.etapa !== 'perdido'); const datas = ka.map(s => s.previsto).filter(Boolean); const falta = ka.filter(s => !s.previsto); const ultima = datas.length ? fd(new Date(Math.max(...datas.map(x => d(x))))) : null;
       return `<tr class="kit-row"><td colspan="5">${kitTag(k)} <span class="sm">${ka.length} SKUs · sai completo · previsão do kit: ${falta.length ? `<b>aguarda ${falta.map(s => esc(s.desc)).join(', ')}</b>` : `<b>${ultima}</b> (data do último SKU)`}</span></td><td class="num"><b>${brl(sum(ka.map(s => s.valor)))}</b></td></tr>` + ks.map(s => row(s, true)).join(''); }).join('');
-    return head(`Pedido de venda ${p.num}`, `${esc(p.cliente)} · criado em ${p.criado}`, `<button class="btn" data-act="add-sku" data-ped="${p.num}">+ SKU</button>`, `<div class="crumbs"><a href="#/comercial/pedido-de-venda">← Pedidos de venda</a></div>`) +
+    const apr = aprovado(p);
+    return head(`${apr ? 'Pedido de venda' : 'Solicitação'} ${p.num}`, `${esc(p.cliente)} · criado em ${p.criado}${apr ? '' : ' · vira pedido de venda quando um orçamento for aprovado'}`, `<button class="btn" data-act="add-sku" data-ped="${p.num}">+ SKU</button>`, `<div class="crumbs">${apr ? '<a href="#/comercial/pedido-de-venda">← Pedidos de venda</a>' : '<a href="#/comercial/orcamentos">← Orçamentos</a>'}</div>`) +
       `<div class="grid" style="grid-template-columns:2fr 1.2fr;margin-bottom:16px">
         <div class="card"><h2>Resumo</h2><div class="kv" style="margin-top:10px">
           <div><div class="k">Etapa no Kanban</div><div class="v">${etBadge(et)}<small>${et === 'faturado' ? 'todos os SKUs faturados' : `segurado por: ${trav.map(s => esc(s.desc)).join(', ')}`}</small></div></div>
@@ -302,10 +363,7 @@
 
   function novoOrcamento() {
     return head('Novo orçamento', 'Passo a passo do orçamento do LogHub, com as calculadoras de digital e plana.') +
-      note('<b>Muda:</b> antes da especificação, o orçamento é ligado a um <b>pedido de venda</b> (a solicitação mãe). Cada SKU orçado vira um orçamento no Metrics dentro desse pedido, opcionalmente dentro de um kit.') +
-      `<div class="card" style="max-width:720px"><h2>0. Solicitação ${tag('novo')}</h2><p class="sub">Escolha o pedido de venda deste orçamento ou abra uma nova solicitação.</p>
-      <div class="field"><label>Pedido de venda</label><select class="input" style="width:100%">${PEDIDOS.filter(p => etapaPed(p) !== 'faturado').map(p => `<option>${p.num} · ${esc(p.cliente)}</option>`).join('')}</select></div>
-      <div class="row" style="gap:8px"><button class="btn" data-act="nova-sol">+ Nova solicitação</button><span class="muted sm">Depois segue o passo a passo de hoje: Especificação, Escolha da tecnologia, Logística, Demonstrativo, Ajuste de proposta, Proposta.</span></div></div>`;
+      '<div class="stub">Passo a passo do LogHub de hoje, sem mudança nesta etapa: Especificação, Escolha da tecnologia, Logística, Demonstrativo, Ajuste de proposta, Proposta.</div>';
   }
   // Faturado: pago ou a receber, pelas parcelas da condição do cliente e pelas baixas
   const situFat = n => { const ps = parcelas(n.valor, d(n.emissao), cli(n.cliente).cond); const pagas = n.pago.length; return { ps, pagas, pago: pagas >= ps.length, aberto: sum(ps.slice(pagas).map(p => p.valor)), prox: ps[pagas] }; };
@@ -321,7 +379,7 @@
     const fat = by('faturado').map(p => ({ p, sts: ativos(p).map(s => situFat(s)) }));
     const pagos = fat.filter(x => x.sts.every(st => st.pago)), receber = fat.filter(x => !x.sts.every(st => st.pago));
     const vRec = sum(receber.flatMap(x => x.sts.map(st => st.aberto))), vPago = sum(fat.map(x => valorPed(x.p))) - vRec;
-    const card = (p, extra = '') => { const pr = progresso(p); const k = kitsDe(p); return `<a class="kcard" href="#/comercial/pedido-de-venda/${p.num}"><div class="row"><b class="blue">${p.num}</b><span class="right sm">${brl(valorPed(p))}</span></div><div class="t">${esc(p.cliente)}</div>
+    const card = (p, extra = '') => { const pr = progresso(p); const k = kitsDe(p); return `<a class="kcard" href="${pedUrl(p)}"><div class="row"><b class="blue">${p.num}</b><span class="right sm">${brl(valorPed(p))}</span></div><div class="t">${esc(p.cliente)}</div>
       <div class="s">${pr.n} SKU${pr.n > 1 ? 's' : ''}${k.length ? ` · ${k.length} kit` : ''}${p.evid.length ? '' : ' · <b class="c-bad">sem evidência</b>'}</div>
       <div class="f">${dots(p)}<span class="muted">${pr.op}/${pr.n} OP · ${pr.fat}/${pr.n} NF</span></div>${extra}</a>`; };
     const col = (t, dot, arr, body) => `<div class="kcol"><h3><i class="dot" style="background:${dot}"></i>${t} <span class="right muted">${arr.length}</span></h3>${body}</div>`;
@@ -462,7 +520,7 @@
     const app = $('#app');
     if (!mod) { app.innerHTML = home() + protoBar(); return; }
     if (!MODS[mod]) { location.hash = '#/'; return; }
-    const R = { comercial: { 'novo-orcamento': novoOrcamento, 'pedido-de-venda': (q, sub) => sub ? pedidoDet(sub) : pedidos(), faturados, orcamentos, executivos, confirmados, kanban, previsao, 'a-performar': aPerformar, contratos, clientes } };
+    const R = { comercial: { 'novo-orcamento': novoOrcamento, solicitacao: (q, sub) => sub ? pedidoDet(sub) : orcamentos(q), 'pedido-de-venda': (q, sub) => sub ? pedidoDet(sub) : pedidos(), faturados, orcamentos: (q, sub) => sub ? orcamentoDet(sub, q) : orcamentos(q), executivos, confirmados, kanban, previsao, 'a-performar': aPerformar, contratos, clientes } };
     const fn = (R[mod] || {})[page];
     const item = MODS[mod].nav.find(n => Array.isArray(n) && n[0] === page);
     app.innerHTML = layout(mod, page, fn ? fn(q, sub) : stub(item ? item[1] : 'LogHub')) + protoBar();
@@ -486,6 +544,7 @@
       if (a === 'setor') { S.setor = act.dataset.s; render(); return; }
       if (a === 'ano') { S.ano = +act.dataset.a; render(); return; }
       if (a === 'pv') { S.pv = act.dataset.v; render(); return; }
+      if (a === 'perfil') { S.perfil = act.dataset.v; render(); return; }
       if (a === 'kf-limpa') { S.kCli = S.kDeM = S.kDeA = S.kAteM = S.kAteA = ''; render(); return; }
       if (a === 'novo-setor') { modal(`<h3>Novo setor</h3><div class="field"><label>Nome do setor</label><input class="input" id="ns" placeholder="ex.: Embalagens"></div><div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="ns-ok">Criar</button></div>`); return; }
       if (a === 'ns-ok') { const v = $('#ns').value.trim(); if (v && !CONTRATOS[v]) { CONTRATOS[v] = []; S.setor = v; } closeModal(); render(); return; }
@@ -509,12 +568,12 @@
       if (a === 'ct-del') { const x = info(CLIENTES.find(c => c.cod === S.cCod)); x.contatos.splice(+act.dataset.j, 1); if (x.contatos.length && !x.contatos.some(o => o.principal)) x.contatos[0].principal = true; render(); return; }
       if (a === 'rep-del') { const x = info(CLIENTES.find(c => c.cod === S.cCod)); x.reps = x.reps.filter(r => r !== act.dataset.r); render(); return; }
       // pedido / SKU
-      if (a === 'nova-sol') { modal(`<h3>Nova solicitação</h3><p class="muted">Cria o número mãe do pedido. Os SKUs entram em seguida, cada um com seu orçamento.</p>
+      if (a === 'nova-sol') { modal(`<h3>Nova solicitação</h3><p class="muted">Cria o número mãe da solicitação. Os SKUs entram em seguida, cada um com seu orçamento. Ela vira pedido de venda quando um orçamento for aprovado.</p>
         <div class="field"><label>Cliente</label><select class="input" id="sol-cli">${CLIENTES.map(c => `<option>${esc(c.nome)}</option>`).join('')}</select></div>
         <div class="field"><label>Nº do pedido de compra do cliente (opcional)</label><input class="input" id="sol-pc" placeholder="ex.: PC 90012"></div>
         <div class="field"><label>Evidência (PDF do PC, e-mail, planilha)</label><input class="input" type="file" id="sol-evid"></div>
-        <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="sol-ok">Criar pedido 2026-0${SEQ.ped}</button></div>`); return; }
-      if (a === 'sol-ok') { const f = $('#sol-evid').files[0]; const num = `2026-0${SEQ.ped++}`; PEDIDOS.unshift({ num, cliente: $('#sol-cli').value, pc: $('#sol-pc').value.trim(), evid: f ? [{ nome: f.name }] : [], criado: fd(HOJE), skus: [] }); closeModal(); location.hash = `#/comercial/pedido-de-venda/${num}`; toast(`Pedido ${num} criado`); return; }
+        <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="sol-ok">Criar solicitação 2026-0${SEQ.ped}</button></div>`); return; }
+      if (a === 'sol-ok') { const f = $('#sol-evid').files[0]; const num = `2026-0${SEQ.ped++}`; PEDIDOS.unshift({ num, cliente: $('#sol-cli').value, pc: $('#sol-pc').value.trim(), evid: f ? [{ nome: f.name }] : [], criado: fd(HOJE), skus: [] }); closeModal(); location.hash = `#/comercial/solicitacao/${num}`; toast(`Solicitação ${num} criada`); return; }
       if (a === 'add-sku') { const p = ped(act.dataset.ped); const ks = kitsDe(p); modal(`<h3>Novo SKU no pedido ${p.num}</h3><p class="muted">No sistema real o SKU vem da calculadora (digital ou plana) e gera um orçamento no Metrics.</p>
         <div class="field"><label>Descrição</label><input class="input" id="sku-desc" placeholder="ex.: Livro de Química"></div>
         <div class="field"><label>Valor (R$)</label><input class="input" id="sku-val" placeholder="ex.: 25000"></div>
@@ -522,7 +581,7 @@
         <div class="field"><label>Nome do novo kit</label><input class="input" id="sku-kitnovo" placeholder="só se escolheu “Novo kit”"></div>
         <div class="foot"><button class="btn" data-close="x">Cancelar</button><button class="btn primary" data-act="sku-ok" data-ped="${p.num}">Adicionar e orçar</button></div>`); return; }
       if (a === 'sku-ok') { const p = ped(act.dataset.ped); const desc = $('#sku-desc').value.trim() || 'Novo SKU'; const val = Number($('#sku-val').value.replace(/\./g, '').replace(',', '.')) || 0; let kit = $('#sku-kit').value; if (kit === '__novo') kit = $('#sku-kitnovo').value.trim() || 'Novo kit'; p.skus.push(linka(p, sk(SEQ.orc++, desc, val, 'orcado', { kit: kit || null }))); closeModal(); render(); toast('SKU adicionado e orçado'); return; }
-      if (a === 'to-exec') { const { s } = findSku(+act.dataset.orc); s.etapa = 'executivo'; s.pcp = { maq: '', data: '', papel: '' }; toast(`Orçamento ${s.orc} enviado para executivo: aguarda PCP`); render(); return; }
+      if (a === 'to-exec') { const { s } = findSku(+act.dataset.orc); s.etapa = 'executivo'; s.pcp = { maq: s.maqOrc, data: '', papel: '', papelPrev: '' }; toast(`Orçamento ${s.orc} enviado para executivo: aguarda PCP`); render(); return; }
       if (a === 'perder') { const { s } = findSku(+act.dataset.orc); s.etapa = 'perdido'; toast(`Orçamento ${s.orc} perdido; o resto do pedido segue`); render(); return; }
       if (a === 'confirmar') { const { s } = findSku(+act.dataset.orc); if (act.disabled) return; s.etapa = 'confirmado'; s.op = SEQ.op++; s.previsto = s.pcp.data; toast(`Pré-OP ${s.preop} virou OP ${s.op}`); render(); return; }
       if (a === 'faturar') { const { s } = findSku(+act.dataset.orc); s.etapa = 'faturado'; s.nf = String(SEQ.nf++); s.emissao = fd(HOJE); s.pago = []; toast(`NF ${s.nf} cruzada com a OP ${s.op}`); render(); return; }
@@ -540,7 +599,7 @@
     if (t.matches('[data-rep-add]') && t.value) { info(CLIENTES.find(c => c.cod === S.cCod)).reps.push(t.value); toast('Representante vinculado'); render(); return; }
     if (t.matches('[data-cx]')) { info(CLIENTES.find(c => c.cod === S.cCod))[t.dataset.cx] = t.value.trim(); toast('Gravado'); render(); }
     if (t.matches('[data-prev]')) { const { s } = findSku(+t.dataset.prev); if (isDate(t.value)) { s.previsto = t.value; toast('Data prevista gravada'); } else toast('Use dd/mm/aaaa'); }
-    if (t.matches('[data-pcp]')) { const { s } = findSku(+t.dataset.orc); s.pcp[t.dataset.pcp] = t.value; if (!s.preop && s.pcp.maq && isDate(s.pcp.data)) { s.preop = SEQ.preop++; toast(`PCP respondeu: pré-OP ${s.preop} aberta no Metrics`); } render(); }
+    if (t.matches('[data-pcp]')) { if (S.perfil !== 'pcp') return; const { s } = findSku(+t.dataset.orc); if (t.dataset.pcp === 'papelPrev' && t.value && !isDate(t.value)) { toast('Use dd/mm/aaaa'); return; } s.pcp[t.dataset.pcp] = t.value; if (!s.preop && s.pcp.maq && isDate(s.pcp.data)) { s.preop = SEQ.preop++; toast(`PCP respondeu: pré-OP ${s.preop} aberta no Metrics`); } render(); }
     if (t.matches('[data-evid]')) { const f = t.files[0]; if (f) { ped(t.dataset.evid).evid.push({ nome: f.name }); toast('Evidência anexada'); render(); } }
   });
   window.addEventListener('hashchange', () => { S.modMenu = false; S.cTab = 'comercial'; render(); });

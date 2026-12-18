@@ -358,3 +358,21 @@ tr.perdido td { color: #999; } tr.perdido b { text-decoration: line-through; }
 td .id, td a.id { white-space: nowrap; }
 .kit-tag { white-space: nowrap; }
 td select.input { min-width: 150px; }
+
+/* ---- orçamento: tela de hoje do LogHub ---- */
+.crumbs a + a::before, .crumbs a + span::before { content: none; }
+.sol-band { display: flex; gap: 10px; align-items: flex-start; border: 1px dashed #b9a5dc; background: #faf7fe; border-radius: 10px; padding: 10px 14px; margin: 0 0 16px; font-size: 13.5px; }
+.sol-band > .ico { width: 18px; height: 18px; color: #5b3a8f; margin-top: 2px; }
+.chosen { display: flex; align-items: center; gap: 12px; border: 1px solid var(--border); background: #fafafa; border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13.5px; }
+.chosen a { color: #333; text-decoration: none; }
+.spec-sec { border-top: 1px solid var(--border); padding: 10px 0 6px; }
+.spec-t { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #888; margin-bottom: 6px; }
+.spec-r { display: grid; grid-template-columns: 110px 1fr; gap: 8px; font-size: 13px; padding: 2px 0; }
+.spec-r span { color: #777; } .spec-r b { font-weight: 500; }
+.tec { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #fff; font-size: 13px; }
+.tec.on { border-color: var(--primary); box-shadow: 0 0 0 2px #d6e8f5; background: #f7fbfe; }
+.tec-v { font-size: 22px; font-weight: 700; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.compbar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; margin: 6px 0 14px; gap: 2px; }
+.compbar i { display: block; min-width: 3px; }
+a.step { color: inherit; }
+.card > .alert { border: 1px solid #bcd8ee; background: #f4f9fd; border-radius: 8px; padding: 10px 14px; font-size: 13px; margin: 4px 0 12px; }
